@@ -1,0 +1,39 @@
+{
+  "name": "stegify",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Forensic steganography workbench: conceal AES-256 encrypted text inside images, reveal it, and inspect LSB anomalies.",
+  "license": "MIT",
+  "author": "Sharat S Unnithan",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SHARAT-S-UNNITHAN/stegify.git"
+  },
+  "homepage": "https://github.com/SHARAT-S-UNNITHAN/stegify#readme",
+  "bugs": {
+    "url": "https://github.com/SHARAT-S-UNNITHAN/stegify/issues"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "fixture": "node scripts/make-fixture.mjs",
+    "shots": "node scripts/screenshot.mjs"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "playwright": "^1.49.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.1.0",
+    "vitest": "^3.0.5"
+  }
+}
