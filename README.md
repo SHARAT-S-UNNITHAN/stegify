@@ -1,43 +1,64 @@
-# Stegify
+<div align="center">
 
-### Forensic steganography workbench — conceal, reveal, inspect.
+<img src="docs/banner.svg" alt="Stegify — image signal workbench: AES-256-GCM, RGB 3 bits per pixel, 100% local" width="100%" />
 
-**Hide AES-256 encrypted text inside an ordinary image, extract it with a passphrase, or analyze a carrier for LSB evidence. Everything runs in your browser.**
+<br />
 
-![tests](https://img.shields.io/badge/tests-20%20passing-315c47?style=flat-square)
-![local only](https://img.shields.io/badge/network-local--only-1e4c60?style=flat-square)
-![crypto](https://img.shields.io/badge/crypto-AES--256--GCM-a82b22?style=flat-square)
-![license](https://img.shields.io/badge/license-MIT-a97824?style=flat-square)
+**Hide AES-256 encrypted text inside an ordinary image. Recover it with a passphrase. Inspect a carrier for LSB evidence.**
 
-<p align="center">
-  <img src="docs/screenshots/hero.png" alt="Stegify — forensic steganography workbench landing page" width="100%" />
-</p>
+A local-only steganography console for people who treat pixels as evidence.
 
-Stegify is a browser-side steganography workbench with a classified-dossier interface.
-It writes text into the least-significant bits of an image, optionally encrypts it first
-with AES-256-GCM, and includes a forensic tab that checks for its own payload format plus
-generic sequential-LSB anomalies.
+![tests](https://img.shields.io/badge/tests-20%20passing-d6ff3f?style=flat-square&labelColor=08123f&logo=vitest&logoColor=08123f)
+![runtime](https://img.shields.io/badge/runtime-100%25%20local-1a37ff?style=flat-square&labelColor=08123f)
+![crypto](https://img.shields.io/badge/crypto-AES--256--GCM-d6ff3f?style=flat-square&labelColor=08123f)
+![stack](https://img.shields.io/badge/stack-Vite%20%2B%20React%2019-1a37ff?style=flat-square&labelColor=08123f)
+![license](https://img.shields.io/badge/license-MIT-d6ff3f?style=flat-square&labelColor=08123f)
 
-No account. No upload endpoint. No telemetry. The image and passphrase never leave the tab.
+[**Launch the workbench**](#quick-start) · [**How it works**](#how-it-works) · [**Forensics**](#forensic-methodology) · [**Credits**](#credits)
 
-> **Use it on files you own or are authorized to examine.** Stegify is a personal-security
-> and digital-forensics learning tool, not a guarantee of secrecy.
+</div>
+
+> **Authorized use only.** Stegify is a personal-security and digital-forensics learning
+> tool. Use it on files you own or are explicitly authorized to examine.
 
 ---
 
 ## Contents
 
+- [The signal console](#the-signal-console)
 - [What it does](#what-it-does)
 - [Screenshots](#screenshots)
 - [Quick start](#quick-start)
 - [How it works](#how-it-works)
+- [Forensic methodology](#forensic-methodology)
 - [Security model](#security-model)
 - [Limits and honest caveats](#limits-and-honest-caveats)
 - [Project structure](#project-structure)
 - [Testing](#testing)
-- [Screenshots pipeline](#screenshots-pipeline)
+- [Screenshot pipeline](#screenshot-pipeline)
 - [Credits](#credits)
 - [License](#license)
+
+---
+
+## The signal console
+
+Stegify is built as a **cobalt blueprint / signal-lab console**, not a generic dashboard:
+navy readout panels, electric-lime markers, oversized condensed headlines, cut-corner
+controls, and monospaced instrument labels. The interface is deliberately industrial —
+every panel reads like a scanning instrument rather than a form.
+
+The whole app is one static bundle. There is no account system, no upload endpoint, and no
+telemetry. Images are decoded, modified, and re-encoded entirely in the browser.
+
+| Property | Value |
+|---|---|
+| Stack | **Vite 6 · React 19 · TypeScript** |
+| Styling | **Hand-written CSS**, no framework or component library |
+| Crypto | **Web Crypto API** — PBKDF2-SHA256 + AES-256-GCM |
+| Image pipeline | **Canvas 2D**, lossless PNG export |
+| Tests | **Vitest** — 20 passing |
+| Runtime | **Static client-side app** |
 
 ---
 
@@ -45,56 +66,44 @@ No account. No upload endpoint. No telemetry. The image and passphrase never lea
 
 | Mode | What happens |
 |---|---|
-| **01 · Conceal** | Drops a cover image, encodes UTF-8 text, optionally seals it with AES-256-GCM, writes the payload into RGB LSBs, verifies the result, and exports a lossless PNG. |
-| **02 · Reveal** | Probes the STGY header, verifies the payload CRC-32, and decrypts the payload locally when a passphrase is supplied. |
-| **03 · Forensics** | Reports the STGY signature, per-channel LSB balance, Shannon entropy, chi-square pair equalisation, a live bit-plane preview, a raw LSB hex dump, and a downloadable JSON evidence report. |
+| **01 · Conceal** | Load a cover image, type UTF-8 text, optionally seal it with AES-256-GCM, write the payload into RGB least-significant bits, verify the result, and export a lossless PNG. |
+| **02 · Reveal** | Probe for the STGY header, validate the CRC-32, and decrypt locally when a passphrase is supplied. |
+| **03 · Forensics** | Report the STGY signature, per-channel LSB balance, Shannon entropy, chi-square pair equalisation, a bit-plane viewer, a raw LSB hex dump, and a downloadable JSON evidence report. |
 
-**Why another stego tool?** Most web demos hide plaintext and stop there. Stegify treats
-the payload as evidence: authenticated encryption, a versioned container, CRC validation,
-explicit carrier warnings, and a separate analysis mode.
-
-### Design notes
-
-- **Different stack from my earlier Next.js projects:** Vite 6 + React 19 + TypeScript,
-  with **hand-written CSS** and no UI framework.
-- **Dossier/evidence-lab visual language:** aged paper, red classification stamps,
-  typewriter labels, case-file tabs, ruled evidence cards.
-- **Keyboard-friendly and responsive:** semantic tabs, labelled inputs, visible focus,
-  reduced-motion support, and a mobile layout.
+Most web stego demos hide plaintext and stop. Stegify treats the payload as evidence:
+a versioned container, authenticated encryption, CRC validation, explicit carrier
+warnings, and a separate analysis mode.
 
 ---
 
 ## Screenshots
 
+<div align="center">
+
 ### Conceal — encrypt, embed, verify
 
-<p align="center">
-  <img src="docs/screenshots/conceal.png" alt="Stegify conceal tab with encrypted payload and sealed PNG output" width="100%" />
-</p>
+<img src="docs/screenshots/conceal.png" alt="Stegify conceal tab with encrypted payload and sealed PNG output" width="100%" />
 
-### Reveal — read the header, verify CRC, decrypt
+### Reveal — probe the header, verify CRC, decrypt
 
-<p align="center">
-  <img src="docs/screenshots/reveal.png" alt="Stegify reveal tab showing a decrypted sealed payload" width="100%" />
-</p>
+<img src="docs/screenshots/reveal.png" alt="Stegify reveal tab showing a decrypted sealed payload" width="100%" />
 
 ### Forensics — signature, statistics, bit plane
 
-<p align="center">
-  <img src="docs/screenshots/forensics.png" alt="Stegify forensic inspection report with channel evidence and bit-plane viewer" width="100%" />
-</p>
+<img src="docs/screenshots/forensics.png" alt="Stegify forensic inspection report with channel evidence and bit-plane viewer" width="100%" />
 
-### Mobile
+### Mobile signal console
 
-<p align="center">
-  <img src="docs/screenshots/mobile.png" alt="Stegify on a 390px mobile viewport" width="360" />
-</p>
+<img src="docs/screenshots/mobile.png" alt="Stegify on a 390px mobile viewport" width="360" />
+
+</div>
 
 <details>
-<summary>Full-page overview</summary>
-<p align="center">
+<summary><strong>Full-page overview</strong></summary>
+<br />
+<div align="center">
   <img src="docs/screenshots/full-page.png" alt="Full Stegify landing page and workbench" width="100%" />
-</p>
+</div>
 </details>
 
 ---
@@ -113,13 +122,13 @@ npm run dev
 Open **http://localhost:5173**.
 
 ```bash
-npm test        # Vitest: stego, crypto, forensics
+npm test        # Vitest — stego, crypto, forensics
 npm run build   # TypeScript check + production bundle
 npm run preview # serve dist/ locally
 ```
 
-There is no server-side component. `npm run build` emits a static `dist/` folder that can
-be hosted anywhere — or opened from a local static server.
+`npm run build` emits a static `dist/` folder. There is no server-side component, so it can
+be hosted anywhere that serves static files — or run locally with any static server.
 
 ---
 
@@ -127,7 +136,7 @@ be hosted anywhere — or opened from a local static server.
 
 ### 1 · The STGY container
 
-Every payload starts with a 14-byte header written into the carrier's LSB stream:
+Every payload begins with a 14-byte header written into the carrier's LSB stream:
 
 | Offset | Size | Field |
 |---:|---:|---|
@@ -138,16 +147,16 @@ Every payload starts with a 14-byte header written into the carrier's LSB stream
 | 10 | 4 | CRC-32 of the payload |
 | 14 | n | Payload bytes |
 
-Capacity is `floor(width × height × 3 / 8) − 14` bytes. The three RGB channels carry
-bits; alpha is ignored.
+Capacity is `floor(width × height × 3 / 8) − 14` bytes. The three RGB channels carry bits;
+alpha is ignored.
 
 ### 2 · RGB least-significant-bit carrier
 
 - Payload bits are written **MSB-first**, sequentially across `R → G → B` of each pixel.
 - One bit replaces the least-significant bit of each channel.
 - A 1200 × 900 image carries up to **395.5 KB**.
-- The output is always encoded as **PNG**. LSB data is destroyed by JPEG compression,
-  resizing, screenshots, and platform previews.
+- Output is always **PNG**. LSB data is destroyed by JPEG compression, resizing,
+  screenshots, and most platform previews.
 - Transparency is flattened onto white before embedding so RGB values under fully
   transparent pixels cannot be discarded by a PNG encoder.
 
@@ -157,23 +166,25 @@ When a passphrase is supplied:
 
 1. A random **16-byte salt** and **12-byte IV** are generated with `crypto.getRandomValues`.
 2. PBKDF2-SHA256 derives a 256-bit key using **200,000 iterations**.
-3. AES-256-GCM encrypts the UTF-8 text. The GCM authentication tag is appended.
+3. AES-256-GCM encrypts the UTF-8 text; the GCM authentication tag is appended.
 4. The envelope `salt (16) | IV (12) | ciphertext + tag (16)` is embedded as the payload.
 
-The passphrase is never stored, logged, or included in the PNG. A wrong passphrase fails
+The passphrase is never stored, logged, or written into the PNG. A wrong passphrase fails
 GCM authentication instead of returning garbage.
 
-### 4 · Forensic analysis
+---
+
+## Forensic methodology
 
 The inspection tab combines a definitive signature check with heuristic statistics:
 
-- **STGY header** — magic, version, flags, declared length, CRC-32 validation.
+- **STGY header** — magic, version, flags, declared length, and CRC-32 validation.
 - **LSB ones ratio** — how close the RGB LSB stream is to an even 0/1 split.
 - **Shannon entropy** — byte-value entropy per channel, plus binary entropy of the LSB stream.
 - **Chi-square pair test** — compares counts of `2k` and `2k+1` values per channel
   (127 degrees of freedom). Sequential LSB replacement pushes pairs toward equality.
 - **Bit-plane viewer** — samples and renders the bit-0 plane for R, G, or B.
-- **Raw LSB preview** — first 64 payload bytes as hex and ASCII.
+- **Raw LSB preview** — the first 64 payload bytes as hex and ASCII.
 - **JSON export** — file metadata plus the full analysis report.
 
 A valid STGY header is strong evidence. A missing header proves nothing about third-party
@@ -186,7 +197,7 @@ blobs.
 
 | Property | Implementation |
 |---|---|
-| Network | No uploads. No analytics. No remote API calls in the production bundle. |
+| Network | No uploads, no analytics, no remote API calls in the production bundle |
 | Encryption | AES-256-GCM (authenticated) via Web Crypto |
 | Key derivation | PBKDF2-SHA256, 200,000 iterations, 16-byte random salt |
 | Nonce | 12-byte random IV per encryption |
@@ -199,7 +210,7 @@ blobs.
 Authenticity comes from AES-GCM when a passphrase is used.
 
 **Steganography is not plausible deniability.** If someone knows the method or finds the
-passphrase, the payload is recoverable. Use encryption for confidentiality and stego only
+passphrase, the payload is recoverable. Use encryption for confidentiality; use stego only
 to avoid casual inspection.
 
 ---
@@ -239,12 +250,14 @@ stegify/
 │  │  ├─ bytes.ts              # formatting, CRC table, hex helpers
 │  │  └─ *.test.ts             # Vitest suites
 │  ├─ App.tsx                  # page shell, hero, tabs, credits
-│  ├─ styles.css               # hand-written dossier design system
+│  ├─ styles.css               # hand-written signal-console design system
 │  └─ main.tsx
 ├─ scripts/
 │  ├─ make-fixture.mjs         # generates the demo cover image (pure Node PNG)
 │  └─ screenshot.mjs           # Playwright capture pipeline
-├─ docs/screenshots/
+├─ docs/
+│  ├─ banner.svg               # README banner
+│  └─ screenshots/
 ├─ index.html
 └─ vite.config.ts
 ```
@@ -260,10 +273,10 @@ Tests      20 passed (20)
 
 Coverage includes:
 
-- UTF-8 round-trips (including emoji and non-Latin text)
+- UTF-8 round-trips, including emoji and non-Latin text
 - capacity boundaries and oversized-payload rejection
 - encrypted-flag headers and CRC corruption detection
-- malformed/oversized declared lengths
+- malformed and oversized declared lengths
 - raw LSB reads and header parsing
 - AES-GCM encrypt/decrypt, wrong passphrase, fresh salt/IV, truncated envelopes
 - signature detection, clean-image reports, bit planes, chi-square survival values
@@ -272,11 +285,14 @@ Coverage includes:
 npm test
 ```
 
+A browser smoke test also drives the real production build through conceal → download →
+reveal, checks a clean-image verdict, and confirms that a wrong passphrase fails cleanly.
+
 ---
 
-## Screenshots pipeline
+## Screenshot pipeline
 
-The screenshots are generated from the real production build with Playwright and a
+Every screenshot is generated from the real production build with Playwright and a
 procedurally generated 1200 × 900 cover image — no stock assets.
 
 ```bash
@@ -296,12 +312,30 @@ Chromium fallback.
 
 ## Credits
 
-**Designed and built by [Sharat S Unnithan](https://github.com/SHARAT-S-UNNITHAN)** — a
-final-year BCA student from Kerala, India, focused on cybersecurity, OSINT, and web
-development.
+<div align="center">
 
-- GitHub: **[@SHARAT-S-UNNITHAN](https://github.com/SHARAT-S-UNNITHAN)**
-- LinkedIn: **[sharat-s-unnithan](https://www.linkedin.com/in/sharat-s-unnithan-b363852a7/)**
+<table>
+  <tr>
+    <td align="center" width="150" valign="middle">
+      <div style="font-family: 'Bahnschrift', 'Arial Narrow', sans-serif; font-size: 46px; font-weight: 700; color: #d6ff3f; background: #1a37ff; padding: 18px 12px; letter-spacing: -2px;">SU</div>
+    </td>
+    <td valign="middle" style="padding-left: 24px;">
+      <sub><strong>DESIGNED &amp; BUILT BY</strong></sub>
+      <h2 style="margin: 4px 0 6px;">Sharat S Unnithan</h2>
+      <p style="margin: 0;">
+        Final-year BCA student from Kerala, India — focused on cybersecurity, OSINT,
+        and web development. Stegify was designed and engineered end to end:
+        interface, stego container, crypto envelope, forensic engine, and test suite.
+      </p>
+    </td>
+  </tr>
+</table>
+
+[**GitHub →**](https://github.com/SHARAT-S-UNNITHAN) &nbsp;·&nbsp;
+[**LinkedIn →**](https://www.linkedin.com/in/sharat-s-unnithan-b363852a7/) &nbsp;·&nbsp;
+**Kerala, India · 2026**
+
+</div>
 
 ### Built with
 
@@ -322,5 +356,5 @@ If this project is useful or interesting, a ⭐ on the repository is appreciated
 Released under the [MIT License](LICENSE).
 
 <div align="center">
-  <sub>Hide the message. Keep the evidence. Trust the math.</sub>
+  <sub><strong>SIGNAL IN. SIGNAL OUT. TRUST THE MATH.</strong></sub>
 </div>

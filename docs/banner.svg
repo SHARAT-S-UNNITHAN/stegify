@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-label="Stegify — image signal workbench">
+  <defs>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#1a37ff" stroke-opacity="0.18" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b1fd1" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#071443" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="420" fill="#071443"/>
+  <rect width="1280" height="420" fill="url(#grid)"/>
+  <rect width="1280" height="420" fill="url(#fade)"/>
+
+  <!-- corner crop marks -->
+  <path d="M28 62V28h34M1218 28h34v34M1252 358v34h-34M62 392H28v-34" fill="none" stroke="#d6ff3f" stroke-width="2"/>
+
+  <!-- top meta bar -->
+  <rect x="0" y="0" width="1280" height="34" fill="#1a37ff"/>
+  <text x="28" y="23" fill="#ffffff" font-family="Consolas, monospace" font-size="11" letter-spacing="3">STEGIFY / IMAGE SIGNAL WORKBENCH</text>
+  <text x="1252" y="23" text-anchor="end" fill="#d6ff3f" font-family="Consolas, monospace" font-size="11" letter-spacing="2">CASE 001 / LOCAL ENGINE</text>
+
+  <!-- wordmark -->
+  <text x="28" y="196" fill="#ffffff" font-family="'Bahnschrift','Arial Narrow',Impact,sans-serif" font-size="150" font-weight="700" letter-spacing="-4">STEGIFY</text>
+  <rect x="30" y="216" width="560" height="10" fill="#d6ff3f"/>
+
+  <!-- tags -->
+  <g font-family="Consolas, monospace" font-size="11" letter-spacing="2.5">
+    <rect x="30" y="250" width="150" height="30" fill="none" stroke="#d6ff3f" stroke-width="1.5"/>
+    <text x="48" y="270" fill="#d6ff3f">AES-256-GCM</text>
+    <rect x="192" y="250" width="152" height="30" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.5"/>
+    <text x="210" y="270" fill="#ffffff">RGB / 3 BITS</text>
+    <rect x="356" y="250" width="160" height="30" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.5"/>
+    <text x="374" y="270" fill="#ffffff">100% LOCAL</text>
+  </g>
+
+  <text x="30" y="336" fill="#9aa8ff" font-family="Consolas, monospace" font-size="12" letter-spacing="2">HIDE THE MESSAGE. KEEP THE EVIDENCE. TRUST THE MATH.</text>
+
+  <!-- signal display -->
+  <g transform="translate(760 70)">
+    <rect width="450" height="270" fill="#0a1850" stroke="#1a37ff" stroke-width="1.5"/>
+    <rect x="1" y="1" width="448" height="30" fill="#1a37ff"/>
+    <text x="12" y="21" fill="#ffffff" font-family="Consolas, monospace" font-size="10" letter-spacing="2.5">CARRIER SCAN</text>
+    <text x="438" y="21" text-anchor="end" fill="#d6ff3f" font-family="Consolas, monospace" font-size="10" letter-spacing="2">S-001 / RGB</text>
+
+    <!-- pixel matrix -->
+    <g>
+      <g fill="#3753ff" fill-opacity="0.85">
+        <rect x="16" y="48" width="46" height="34"/><rect x="70" y="48" width="46" height="34"/><rect x="124" y="48" width="46" height="34"/><rect x="232" y="48" width="46" height="34"/><rect x="340" y="48" width="46" height="34"/><rect x="394" y="48" width="46" height="34"/>
+      </g>
+      <g fill="#ffffff" fill-opacity="0.10">
+        <rect x="178" y="48" width="46" height="34"/><rect x="286" y="48" width="46" height="34"/>
+        <rect x="16" y="90" width="46" height="34"/><rect x="124" y="90" width="46" height="34"/><rect x="286" y="90" width="46" height="34"/><rect x="394" y="90" width="46" height="34"/>
+        <rect x="70" y="132" width="46" height="34"/><rect x="178" y="132" width="46" height="34"/><rect x="232" y="132" width="46" height="34"/><rect x="340" y="132" width="46" height="34"/>
+        <rect x="16" y="174" width="46" height="34"/><rect x="124" y="174" width="46" height="34"/><rect x="232" y="174" width="46" height="34"/><rect x="394" y="174" width="46" height="34"/>
+      </g>
+      <g fill="#d6ff3f">
+        <rect x="70" y="90" width="46" height="34"/><rect x="232" y="90" width="46" height="34"/>
+        <rect x="16" y="132" width="46" height="34"/><rect x="124" y="132" width="46" height="34"/><rect x="286" y="132" width="46" height="34"/>
+        <rect x="70" y="174" width="46" height="34"/><rect x="178" y="174" width="46" height="34"/><rect x="340" y="174" width="46" height="34"/>
+      </g>
+    </g>
+
+    <!-- reticle -->
+    <rect x="222" y="87" width="82" height="82" fill="none" stroke="#d6ff3f" stroke-width="1.2"/>
+    <path d="M263 74v26M263 156v26M198 128h26M302 128h26" stroke="#d6ff3f" stroke-width="1.2"/>
+
+    <!-- readouts -->
+    <line x1="1" y1="226" x2="449" y2="226" stroke="#1a37ff" stroke-opacity="0.4"/>
+    <g font-family="Consolas, monospace">
+      <text x="16" y="246" fill="#9aa8ff" font-size="9" letter-spacing="1.5">CAPACITY</text>
+      <text x="16" y="262" fill="#ffffff" font-size="13" font-weight="700">395.5 KB</text>
+      <text x="160" y="246" fill="#9aa8ff" font-size="9" letter-spacing="1.5">MODE</text>
+      <text x="160" y="262" fill="#ffffff" font-size="13" font-weight="700">AES-256</text>
+      <text x="304" y="246" fill="#9aa8ff" font-size="9" letter-spacing="1.5">STATUS</text>
+      <text x="304" y="262" fill="#d6ff3f" font-size="13" font-weight="700">READY</text>
+    </g>
+  </g>
+</svg>
