@@ -3,6 +3,7 @@ const IV_BYTES = 12;
 const TAG_BYTES = 16;
 const PBKDF2_ITERATIONS = 200_000;
 const KEY_BITS = 256;
+const SCATTER_CONTEXT = "stegify/scatter/v2\0";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -37,11 +38,11 @@ async function deriveKey(passphrase: string, salt: Uint8Array): Promise<CryptoKe
 }
 
 /**
- * Encrypts UTF-8 text with AES-256-GCM.
+ * Encrypts bytes with AES-256-GCM.
  * Envelope: salt (16) | IV (12) | ciphertext + authentication tag (16).
  */
-export async function encryptText(
-  text: string,
+export async function encryptBytes(
+  bytes: Uint8Array,
   passphrase: string,
 ): Promise<Uint8Array> {
   if (!passphrase) throw new Error("A passphrase is required for encryption.");
@@ -52,7 +53,7 @@ export async function encryptText(
     await webCrypto().subtle.encrypt(
       { name: "AES-GCM", iv },
       key,
-      encoder.encode(text),
+      bytes as unknown as BufferSource,
     ),
   );
 
@@ -63,10 +64,10 @@ export async function encryptText(
   return envelope;
 }
 
-export async function decryptText(
+export async function decryptBytes(
   envelope: Uint8Array,
   passphrase: string,
-): Promise<string> {
+): Promise<Uint8Array> {
   if (!passphrase) throw new Error("A passphrase is required for decryption.");
   if (envelope.length < SALT_BYTES + IV_BYTES + TAG_BYTES) {
     throw new Error("Encrypted payload is too short to be valid.");
@@ -79,12 +80,41 @@ export async function decryptText(
     const plaintext = await webCrypto().subtle.decrypt(
       { name: "AES-GCM", iv },
       key,
-      ciphertext,
+      ciphertext as unknown as BufferSource,
     );
-    return decoder.decode(plaintext);
+    return new Uint8Array(plaintext);
   } catch {
     throw new Error("Decryption failed: wrong passphrase or damaged payload.");
   }
+}
+
+export async function encryptText(
+  text: string,
+  passphrase: string,
+): Promise<Uint8Array> {
+  return encryptBytes(encoder.encode(text), passphrase);
+}
+
+export async function decryptText(
+  envelope: Uint8Array,
+  passphrase: string,
+): Promise<string> {
+  return decoder.decode(await decryptBytes(envelope, passphrase));
+}
+
+/**
+ * Derives the keyed channel permutation. This is domain-separated from the
+ * encryption key, so the scatter map adds no new secret material: both depend
+ * on the same passphrase. The digest is fast because GCM already forces an
+ * expensive PBKDF2 step for anyone guessing the passphrase.
+ */
+export async function deriveScatterKey(passphrase: string): Promise<Uint8Array> {
+  if (!passphrase) throw new Error("A passphrase is required for keyed placement.");
+  const digest = await webCrypto().subtle.digest(
+    "SHA-256",
+    encoder.encode(`${SCATTER_CONTEXT}${passphrase}`),
+  );
+  return new Uint8Array(digest);
 }
 
 export const cryptoProfile = {
@@ -93,4 +123,5 @@ export const cryptoProfile = {
   saltBytes: SALT_BYTES,
   ivBytes: IV_BYTES,
   tagBytes: TAG_BYTES,
+  scatter: "Keyed Feistel permutation + LSB matching",
 };

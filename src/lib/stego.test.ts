@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  FLAG_ENCRYPTED,
+  FLAG_MATCHING,
+  FLAG_SCATTERED,
   HEADER_BYTES,
+  STEGO_VERSION,
   capacityBytes,
   embedPayload,
   extractPayload,
@@ -22,13 +26,33 @@ function makePixels(width: number, height: number, seed = 7): PixelBuffer {
   return { width, height, data };
 }
 
+function channelOffset(channel: number): number {
+  return Math.floor(channel / 3) * 4 + (channel % 3);
+}
+
+function setHeaderByte(
+  data: Uint8ClampedArray,
+  byteIndex: number,
+  value: number,
+): void {
+  for (let bit = 0; bit < 8; bit += 1) {
+    const channel = byteIndex * 8 + bit;
+    const index = channelOffset(channel);
+    const next = (value >> (7 - bit)) & 1;
+    data[index] = (data[index] & 0xfe) | next;
+  }
+}
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+const scatterKey = new Uint8Array(32).map((_, index) => (index * 17 + 3) & 0xff);
 
 describe("stego capacity", () => {
-  it("uses three RGB channels per pixel", () => {
+  it("uses one bit per RGB channel", () => {
     expect(capacityBytes(100, 100)).toBe(Math.floor((100 * 100 * 3) / 8));
-    expect(maxPayloadBytes(100, 100)).toBe(capacityBytes(100, 100) - HEADER_BYTES);
+    expect(maxPayloadBytes(100, 100)).toBe(
+      Math.floor((100 * 100 * 3 - HEADER_BYTES * 8) / 8),
+    );
   });
 
   it("accounts for AES envelope overhead", () => {
@@ -63,6 +87,19 @@ describe("embed / extract", () => {
     expect(Array.from(pixels.data)).toEqual(Array.from(before));
   });
 
+  it("changes only the least-significant bit in sequential mode", () => {
+    const pixels = makePixels(160, 120, 42);
+    const embedded = embedPayload(pixels, encoder.encode("fidelity check"));
+    for (let i = 0; i < pixels.data.length; i += 1) {
+      if (i % 4 === 3) {
+        expect(embedded.data[i]).toBe(pixels.data[i]);
+      } else {
+        expect(Math.abs(embedded.data[i] - pixels.data[i])).toBeLessThanOrEqual(1);
+        expect(embedded.data[i] & 0xfe).toBe(pixels.data[i] & 0xfe);
+      }
+    }
+  });
+
   it("marks encrypted payloads in the header", () => {
     const pixels = makePixels(160, 120);
     const embedded = embedPayload(pixels, new Uint8Array([1, 2, 3, 4]), {
@@ -72,8 +109,45 @@ describe("embed / extract", () => {
     expect(result.found).toBe(true);
     if (!result.found) return;
     expect(result.header.encrypted).toBe(true);
-    expect(result.header.flags).toBe(1);
+    expect(result.header.flags).toBe(FLAG_ENCRYPTED);
     expect(result.crcValid).toBe(true);
+  });
+
+  it("scatters and matches when a key is supplied", () => {
+    const pixels = makePixels(240, 180, 99);
+    const payload = encoder.encode("keyed placement, no sequential signature");
+    const embedded = embedPayload(pixels, payload, {
+      encrypted: true,
+      scatterKey,
+      matching: true,
+    });
+
+    expect(embedded.header.flags).toBe(
+      FLAG_ENCRYPTED | FLAG_SCATTERED | FLAG_MATCHING,
+    );
+    for (let i = 0; i < pixels.data.length; i += 1) {
+      if (i % 4 !== 3) {
+        expect(Math.abs(embedded.data[i] - pixels.data[i])).toBeLessThanOrEqual(1);
+      }
+    }
+
+    expect(extractPayload({ ...pixels, data: embedded.data }).found).toBe(false);
+    expect(
+      extractPayload(
+        { ...pixels, data: embedded.data },
+        { scatterKey: new Uint8Array(32).fill(9) },
+      ).found,
+    ).toBe(false);
+
+    const result = extractPayload({ ...pixels, data: embedded.data }, { scatterKey });
+    expect(result.found).toBe(true);
+    if (!result.found) return;
+    expect(result.header.scattered).toBe(true);
+    expect(result.header.matching).toBe(true);
+    expect(result.crcValid).toBe(true);
+    expect(decoder.decode(result.payload!)).toBe(
+      "keyed placement, no sequential signature",
+    );
   });
 
   it("refuses payloads larger than capacity", () => {
@@ -91,12 +165,8 @@ describe("embed / extract", () => {
     const pixels = makePixels(200, 150);
     const embedded = embedPayload(pixels, encoder.encode("integrity matters"));
     const corrupted = embedded.data.slice();
-    // Flip the first payload bit (MSB of the first payload channel).
-    const bitIndex = HEADER_BYTES * 8;
-    const channel = bitIndex >>> 3;
-    const shift = 7 - (bitIndex & 7);
-    const index = Math.floor(channel / 3) * 4 + (channel % 3);
-    corrupted[index] ^= 1 << shift;
+    const index = channelOffset(HEADER_BYTES * 8);
+    corrupted[index] ^= 1;
 
     const result = extractPayload({ ...pixels, data: corrupted });
     expect(result.found).toBe(true);
@@ -108,21 +178,14 @@ describe("embed / extract", () => {
     const pixels = makePixels(64, 64);
     const header = parseHeaderBytes(
       new Uint8Array([
-        0x53, 0x54, 0x47, 0x59, 1, 0, 0x7f, 0xff, 0xff, 0xff, 0, 0, 0, 0,
+        0x53, 0x54, 0x47, 0x59, STEGO_VERSION, 0, 0x7f, 0xff, 0xff, 0xff, 0, 0, 0, 0,
       ]),
     )!;
     expect(header.payloadLength).toBe(0x7fffffff);
 
-    const payload = new Uint8Array(8);
-    const embedded = embedPayload(pixels, payload);
-    for (let bit = 0; bit < 32; bit += 1) {
-      const value = (0x7fffffff >> (31 - bit)) & 1;
-      const globalBit = 6 * 8 + bit;
-      const channel = globalBit >>> 3;
-      const shift = 7 - (globalBit & 7);
-      const index = Math.floor(channel / 3) * 4 + (channel % 3);
-      embedded.data[index] =
-        (embedded.data[index] & ~(1 << shift)) | (value << shift);
+    const embedded = embedPayload(pixels, new Uint8Array(8));
+    for (let offset = 0; offset < 4; offset += 1) {
+      setHeaderByte(embedded.data, 6 + offset, (0x7fffffff >>> (24 - offset * 8)) & 0xff);
     }
 
     const result = extractPayload({ ...pixels, data: embedded.data });
@@ -140,8 +203,9 @@ describe("header helpers", () => {
     const header = readHeader({ ...pixels, data: embedded.data });
     expect(header).toMatchObject({
       magic: "STGY",
-      version: 1,
+      version: STEGO_VERSION,
       encrypted: false,
+      scattered: false,
       payloadLength: 3,
     });
   });
@@ -153,5 +217,23 @@ describe("header helpers", () => {
     expect(
       Array.from(readLsbBytes({ ...pixels, data: embedded.data }, 4, HEADER_BYTES)),
     ).toEqual([0xde, 0xad, 0xbe, 0xef]);
+  });
+
+  it("reads raw LSB bytes through the scatter map", () => {
+    const pixels = makePixels(120, 90);
+    const payload = new Uint8Array([0xca, 0xfe, 0xba, 0xbe]);
+    const embedded = embedPayload(pixels, payload, { scatterKey });
+    expect(
+      Array.from(
+        readLsbBytes({ ...pixels, data: embedded.data }, 4, HEADER_BYTES, {
+          scatterKey,
+        }),
+      ),
+    ).toEqual([0xca, 0xfe, 0xba, 0xbe]);
+    expect(
+      Array.from(
+        readLsbBytes({ ...pixels, data: embedded.data }, 4, HEADER_BYTES),
+      ),
+    ).not.toEqual([0xca, 0xfe, 0xba, 0xbe]);
   });
 });

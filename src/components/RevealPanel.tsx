@@ -1,40 +1,102 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLoadedImage } from "../hooks/useLoadedImage";
 import { formatBytes, safeFilename } from "../lib/bytes";
-import { decryptText } from "../lib/crypto";
+import { decryptBytes, deriveScatterKey } from "../lib/crypto";
 import { downloadText } from "../lib/image";
-import { extractPayload, readHeader } from "../lib/stego";
+import {
+  decodeManifest,
+  isTextEntry,
+  textOf,
+  type PayloadEntry,
+} from "../lib/payload";
+import {
+  extractPayload,
+  readHeader,
+  type ExtractionResult,
+  type StegoHeader,
+} from "../lib/stego";
 import { ImageDrop } from "./ImageDrop";
 
+interface RevealedEntry extends PayloadEntry {
+  url: string;
+}
+
 interface RevealResult {
-  text: string;
+  entries: RevealedEntry[];
   encrypted: boolean;
+  scattered: boolean;
+  matching: boolean;
   payloadBytes: number;
   crcValid: boolean;
 }
-
-const decoder = new TextDecoder("utf-8");
 
 export function RevealPanel() {
   const { image, loading, error, load, clear, setError } = useLoadedImage();
   const [passphrase, setPassphrase] = useState("");
   const [showPassphrase, setShowPassphrase] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [probing, setProbing] = useState(false);
   const [result, setResult] = useState<RevealResult | null>(null);
+  const [keyedProbe, setKeyedProbe] = useState<ExtractionResult | null>(null);
   const [copied, setCopied] = useState(false);
+  const urlsRef = useRef<string[]>([]);
 
-  const probe = useMemo(() => {
+  const classic = useMemo(() => {
     if (!image) return null;
-    const header = readHeader(image.pixels);
-    const extraction = extractPayload(image.pixels);
-    return { header, extraction };
+    return {
+      header: readHeader(image.pixels),
+      extraction: extractPayload(image.pixels),
+    };
   }, [image]);
 
+  useEffect(() => {
+    let cancelled = false;
+    if (!image || !passphrase) {
+      setKeyedProbe(null);
+      setProbing(false);
+      return;
+    }
+    setProbing(true);
+    deriveScatterKey(passphrase)
+      .then((key) => extractPayload(image.pixels, { scatterKey: key }))
+      .then((extraction) => {
+        if (!cancelled) setKeyedProbe(extraction);
+      })
+      .catch(() => {
+        if (!cancelled) setKeyedProbe(null);
+      })
+      .finally(() => {
+        if (!cancelled) setProbing(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [image, passphrase]);
+
+  useEffect(
+    () => () => {
+      urlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      urlsRef.current = [];
+    },
+    [],
+  );
+
+  function clearUrls() {
+    urlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    urlsRef.current = [];
+  }
+
   function invalidate() {
+    clearUrls();
     setResult(null);
     setCopied(false);
     setError(null);
   }
+
+  const activeExtraction: ExtractionResult | null =
+    keyedProbe?.found ? keyedProbe : classic?.extraction ?? null;
+  const activeHeader: StegoHeader | null =
+    keyedProbe?.found ? keyedProbe.header : classic?.header ?? null;
 
   async function handleReveal() {
     if (!image) {
@@ -43,36 +105,63 @@ export function RevealPanel() {
     }
     setBusy(true);
     setError(null);
+    clearUrls();
     setResult(null);
+
     try {
-      const extraction = extractPayload(image.pixels);
+      let extraction: ExtractionResult = { found: false, reason: "No payload yet." };
+      if (passphrase) {
+        const scatterKey = await deriveScatterKey(passphrase);
+        extraction = extractPayload(image.pixels, { scatterKey });
+      }
+      if (!extraction.found) {
+        extraction = extractPayload(image.pixels);
+      }
       if (!extraction.found) {
         throw new Error(
-          "No Stegify signature found. This may be a normal image, or it was resized or recompressed.",
+          passphrase
+            ? "No sequential or keyed STGY payload matched this image and passphrase."
+            : "No sequential STGY signature found. If this image uses keyed scatter, enter its passphrase.",
         );
       }
       if (!extraction.payload) {
-        throw new Error(extraction.error || "The payload could not be read.");
+        throw new Error(
+          extraction.error ||
+            "The payload is keyed or damaged and could not be read.",
+        );
       }
+
+      let inner: Uint8Array;
       if (extraction.header.encrypted) {
         if (!passphrase) {
-          throw new Error("This payload is AES-256-GCM encrypted. Enter its passphrase.");
+          throw new Error(
+            "This payload is AES-256-GCM encrypted. Enter its passphrase.",
+          );
         }
-        const text = await decryptText(extraction.payload, passphrase);
-        setResult({
-          text,
-          encrypted: true,
-          payloadBytes: extraction.payload.length,
-          crcValid: extraction.crcValid,
-        });
+        inner = await decryptBytes(extraction.payload, passphrase);
       } else {
-        setResult({
-          text: decoder.decode(extraction.payload),
-          encrypted: false,
-          payloadBytes: extraction.payload.length,
-          crcValid: extraction.crcValid,
-        });
+        inner = extraction.payload;
       }
+
+      const manifest = decodeManifest(inner);
+      const entries: RevealedEntry[] = manifest.entries.map((entry) => {
+        const url = URL.createObjectURL(
+          new Blob([entry.data as unknown as BlobPart], {
+            type: entry.mime || "application/octet-stream",
+          }),
+        );
+        urlsRef.current.push(url);
+        return { ...entry, url };
+      });
+
+      setResult({
+        entries,
+        encrypted: extraction.header.encrypted,
+        scattered: extraction.header.scattered,
+        matching: extraction.header.matching,
+        payloadBytes: extraction.payload.length,
+        crcValid: extraction.crcValid,
+      });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Extraction failed.");
     } finally {
@@ -80,10 +169,9 @@ export function RevealPanel() {
     }
   }
 
-  async function copyText() {
-    if (!result) return;
+  async function copyText(text: string) {
     try {
-      await navigator.clipboard.writeText(result.text);
+      await navigator.clipboard.writeText(text);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1_800);
     } catch {
@@ -91,15 +179,29 @@ export function RevealPanel() {
     }
   }
 
+  const textEntry =
+    result?.entries.length === 1 && isTextEntry(result.entries[0])
+      ? result.entries[0]
+      : null;
+  const revealedText = textEntry ? textOf(textEntry) : null;
+  const placement = activeHeader
+    ? activeHeader.scattered
+      ? "keyed scatter + matching"
+      : activeHeader.matching
+        ? "sequential + matching"
+        : "sequential"
+    : "—";
+
   return (
     <div className="panel-body">
       <div className="panel-intro">
         <span className="panel-index">02</span>
         <div>
-          <h2>Reveal a message</h2>
+          <h2>Reveal a payload</h2>
           <p>
-            Read the STGY header from the image, verify its CRC, then decrypt the payload
-            locally if it is sealed.
+            Probe sequential and keyed signatures, verify the CRC, decrypt locally, and
+            recover text or files. The passphrase unlocks both the content and the scatter
+            map.
           </p>
         </div>
         <span className="panel-badge">READ / VERIFY</span>
@@ -126,8 +228,10 @@ export function RevealPanel() {
 
           <div className="card">
             <div className="card-heading">
-              <h3>Decryption key</h3>
-              <span className="status-pill is-plain">only if sealed</span>
+              <h3>Unlock key</h3>
+              <span className={`status-pill ${keyedProbe?.found ? "is-hardened" : "is-plain"}`}>
+                {keyedProbe?.found ? "keyed match" : "decrypt + unscramble"}
+              </span>
             </div>
             <div className="field">
               <label htmlFor="reveal-passphrase">Passphrase</label>
@@ -139,8 +243,7 @@ export function RevealPanel() {
                   value={passphrase}
                   onChange={(event) => {
                     setPassphrase(event.target.value);
-                    setResult(null);
-                    setError(null);
+                    invalidate();
                   }}
                   placeholder="Passphrase used when the payload was sealed"
                   autoComplete="off"
@@ -156,7 +259,8 @@ export function RevealPanel() {
                 </button>
               </div>
               <p className="field-note">
-                Decryption happens in this tab. Nothing is uploaded to a server.
+                Typing a passphrase also runs a keyed probe. Decryption happens in this
+                tab; nothing is uploaded.
               </p>
             </div>
           </div>
@@ -179,15 +283,25 @@ export function RevealPanel() {
               <>
                 <div className="detect-row">
                   <span>STGY header</span>
-                  <strong className={probe?.header ? "ok" : "muted"}>
-                    {probe?.header ? "detected" : "not found"}
+                  <strong className={activeHeader ? "ok" : "muted"}>
+                    {activeHeader
+                      ? keyedProbe?.found
+                        ? "keyed"
+                        : "sequential"
+                      : probing
+                        ? "scanning…"
+                        : "not found"}
                   </strong>
                 </div>
                 <div className="detect-row">
-                  <span>Mode</span>
+                  <span>Placement</span>
+                  <strong>{placement}</strong>
+                </div>
+                <div className="detect-row">
+                  <span>Payload mode</span>
                   <strong>
-                    {probe?.header
-                      ? probe.header.encrypted
+                    {activeHeader
+                      ? activeHeader.encrypted
                         ? "AES-256-GCM"
                         : "plaintext"
                       : "—"}
@@ -196,24 +310,22 @@ export function RevealPanel() {
                 <div className="detect-row">
                   <span>Declared payload</span>
                   <strong>
-                    {probe?.header
-                      ? formatBytes(probe.header.payloadLength)
-                      : "—"}
+                    {activeHeader ? formatBytes(activeHeader.payloadLength) : "—"}
                   </strong>
                 </div>
                 <div className="detect-row">
                   <span>CRC-32</span>
                   <strong
                     className={
-                      probe?.extraction.found
-                        ? probe.extraction.crcValid
+                      activeExtraction?.found
+                        ? activeExtraction.crcValid
                           ? "ok"
                           : "bad"
                         : "muted"
                     }
                   >
-                    {probe?.extraction.found
-                      ? probe.extraction.crcValid
+                    {activeExtraction?.found
+                      ? activeExtraction.crcValid
                         ? "verified"
                         : "failed"
                       : "—"}
@@ -222,7 +334,7 @@ export function RevealPanel() {
               </>
             ) : (
               <p className="detect-empty">
-                Load an image to probe its least-significant-bit header.
+                Load an image to probe its sequential and keyed LSB headers.
               </p>
             )}
           </div>
@@ -233,32 +345,59 @@ export function RevealPanel() {
             onClick={() => void handleReveal()}
             disabled={!image || loading || busy}
           >
-            {busy ? "Extracting…" : "Reveal message"}
+            {busy ? "Extracting…" : "Reveal payload"}
             <span aria-hidden="true">→</span>
           </button>
 
           {result ? (
             <div className="result-card reveal-in" data-testid="reveal-result">
               <div className="result-head">
-                <span className="result-stamp">opened</span>
+                <span className="result-stamp">
+                  {result.scattered ? "keyed" : "opened"}
+                </span>
                 <div>
                   <p className="eyebrow">Extraction successful</p>
                   <h3>
-                    {result.encrypted ? "Sealed payload decrypted" : "Plaintext payload"}
+                    {result.entries.length === 1
+                      ? "1 entry recovered"
+                      : `${result.entries.length} entries recovered`}
                   </h3>
                 </div>
               </div>
-              <pre className="revealed-text" data-testid="revealed-text">
-                {result.text}
-              </pre>
+
+              {revealedText !== null ? (
+                <pre className="revealed-text" data-testid="revealed-text">
+                  {revealedText}
+                </pre>
+              ) : null}
+
+              <ul className="revealed-files">
+                {result.entries.map((entry, index) => (
+                  <li className="file-row" key={`${entry.name}-${index}`}>
+                    <span className="file-glyph" aria-hidden="true">
+                      ▤
+                    </span>
+                    <span className="file-meta">
+                      <strong title={entry.name}>{entry.name}</strong>
+                      <small>
+                        {formatBytes(entry.data.length)} · {entry.mime || "binary"}
+                      </small>
+                    </span>
+                    <a className="file-download" href={entry.url} download={entry.name}>
+                      save
+                    </a>
+                  </li>
+                ))}
+              </ul>
+
               <dl className="stat-strip">
                 <div>
                   <dt>Bytes</dt>
                   <dd>{result.payloadBytes}</dd>
                 </div>
                 <div>
-                  <dt>Encryption</dt>
-                  <dd>{result.encrypted ? "AES-256-GCM" : "none"}</dd>
+                  <dt>Placement</dt>
+                  <dd>{result.scattered ? "keyed" : "sequential"}</dd>
                 </div>
                 <div>
                   <dt>CRC</dt>
@@ -272,32 +411,39 @@ export function RevealPanel() {
                   CRC mismatch. The image was modified or the payload is damaged.
                 </p>
               ) : null}
-              <div className="button-row">
-                <button type="button" className="btn secondary" onClick={() => void copyText()}>
-                  {copied ? "Copied ✓" : "Copy text"}
-                </button>
-                <button
-                  type="button"
-                  className="btn secondary"
-                  onClick={() =>
-                    downloadText(
-                      result.text,
-                      safeFilename(image?.name ?? "stegify", "-message.txt"),
-                    )
-                  }
-                >
-                  Save .txt
-                </button>
-              </div>
+
+              {revealedText !== null ? (
+                <div className="button-row">
+                  <button
+                    type="button"
+                    className="btn secondary"
+                    onClick={() => void copyText(revealedText)}
+                  >
+                    {copied ? "Copied ✓" : "Copy text"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn secondary"
+                    onClick={() =>
+                      downloadText(
+                        revealedText,
+                        safeFilename(image?.name ?? "stegify", "-message.txt"),
+                      )
+                    }
+                  >
+                    Save .txt
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : (
             <div className="process-note">
               <p className="eyebrow">Extraction order</p>
               <ol>
-                <li>Find STGY magic + version</li>
-                <li>Read 32-bit length + CRC</li>
-                <li>Pull RGB LSB payload</li>
+                <li>Try keyed map, then sequential</li>
+                <li>Read STGY v2 header + CRC</li>
                 <li>Decrypt only if flagged</li>
+                <li>Decode text / file manifest</li>
               </ol>
             </div>
           )}

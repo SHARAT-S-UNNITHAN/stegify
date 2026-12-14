@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useLoadedImage } from "../hooks/useLoadedImage";
 import { formatBytes, safeFilename } from "../lib/bytes";
-import { encryptText } from "../lib/crypto";
+import { deriveScatterKey, encryptBytes } from "../lib/crypto";
 import { pixelsToPngBlob } from "../lib/image";
 import {
   ENCRYPTION_OVERHEAD,
@@ -9,43 +9,36 @@ import {
   extractPayload,
   maxPayloadBytes,
 } from "../lib/stego";
+import {
+  encodeManifest,
+  makeFileManifest,
+  makeTextManifest,
+} from "../lib/payload";
 import { ImageDrop } from "./ImageDrop";
 
 const WORDS = [
-  "amber",
-  "atlas",
-  "birch",
-  "cobalt",
-  "delta",
-  "ember",
-  "falcon",
-  "granite",
-  "harbor",
-  "ivory",
-  "juniper",
-  "kestrel",
-  "lantern",
-  "meridian",
-  "north",
-  "onyx",
-  "quartz",
-  "raven",
-  "signal",
-  "tundra",
-  "umber",
-  "vector",
-  "willow",
+  "amber", "atlas", "birch", "cobalt", "delta", "ember", "falcon", "granite",
+  "harbor", "ivory", "juniper", "kestrel", "lantern", "meridian", "north",
+  "onyx", "quartz", "raven", "signal", "tundra", "umber", "vector", "willow",
   "zephyr",
 ];
+
+type PayloadMode = "text" | "files";
+
+interface PickedFile {
+  file: File;
+  data: Uint8Array;
+}
 
 interface ConcealResult {
   url: string;
   filename: string;
   outputSize: number;
   payloadBytes: number;
-  textBytes: number;
   changedBits: number;
   encrypted: boolean;
+  hardened: boolean;
+  entryCount: number;
 }
 
 const encoder = new TextEncoder();
@@ -59,12 +52,17 @@ function suggestPassphrase(): string {
 
 export function ConcealPanel() {
   const { image, loading, error, load, clear, setError } = useLoadedImage();
+  const [payloadMode, setPayloadMode] = useState<PayloadMode>("text");
   const [message, setMessage] = useState("");
+  const [files, setFiles] = useState<PickedFile[]>([]);
+  const [readingFiles, setReadingFiles] = useState(false);
   const [passphrase, setPassphrase] = useState("");
   const [showPassphrase, setShowPassphrase] = useState(false);
+  const [stealth, setStealth] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ConcealResult | null>(null);
   const resultRef = useRef<ConcealResult | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(
     () => () => {
@@ -73,18 +71,48 @@ export function ConcealPanel() {
     [],
   );
 
-  const textBytes = encoder.encode(message).length;
   const encrypted = passphrase.length > 0;
-  const payloadBytes = textBytes + (encrypted ? ENCRYPTION_OVERHEAD : 0);
+  const hardened = stealth && encrypted;
+  const textBytes = encoder.encode(message).length;
+
+  const manifestBytes = useMemo(() => {
+    try {
+      const manifest =
+        payloadMode === "text"
+          ? makeTextManifest(message)
+          : makeFileManifest(
+              files.map(({ file, data }) => ({
+                name: file.name,
+                mime: file.type,
+                data,
+              })),
+            );
+      if (payloadMode === "text" && !message.trim()) return null;
+      if (payloadMode === "files" && files.length === 0) return null;
+      return encodeManifest(manifest);
+    } catch {
+      return null;
+    }
+  }, [payloadMode, message, files]);
+
+  const payloadBytes =
+    (manifestBytes?.length ?? 0) + (encrypted ? ENCRYPTION_OVERHEAD : 0);
   const capacity = image ? maxPayloadBytes(image.width, image.height) : 0;
   const usage = capacity > 0 ? Math.min(100, (payloadBytes / capacity) * 100) : 0;
   const tooLarge = payloadBytes > capacity;
+  const needsPassphrase = encrypted && passphrase.length < 8;
+  const stealthBlocked = stealth && !encrypted;
+  const hasContent =
+    payloadMode === "text" ? message.trim().length > 0 : files.length > 0;
   const canSubmit =
     Boolean(image) &&
-    textBytes > 0 &&
+    Boolean(manifestBytes) &&
+    hasContent &&
     !tooLarge &&
     !busy &&
-    (!encrypted || passphrase.length >= 8);
+    !readingFiles &&
+    !needsPassphrase &&
+    !stealthBlocked;
 
   function resetResult() {
     if (resultRef.current) {
@@ -98,18 +126,50 @@ export function ConcealPanel() {
     if (resultRef.current) resetResult();
   }
 
+  async function addFiles(list: FileList | null) {
+    if (!list || list.length === 0) return;
+    setReadingFiles(true);
+    setError(null);
+    try {
+      const next: PickedFile[] = [];
+      for (const file of Array.from(list)) {
+        const data = new Uint8Array(await file.arrayBuffer());
+        next.push({ file, data });
+      }
+      setFiles((current) => [...current, ...next]);
+      invalidateResult();
+    } catch {
+      setError("One of those files could not be read.");
+    } finally {
+      setReadingFiles(false);
+    }
+  }
+
+  function removeFile(index: number) {
+    setFiles((current) => current.filter((_, position) => position !== index));
+    invalidateResult();
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!image) {
-      setError("Add a cover image before concealing a message.");
+      setError("Add a cover image before concealing a payload.");
       return;
     }
-    if (!message.trim()) {
-      setError("Write a message to conceal.");
+    if (!manifestBytes) {
+      setError(
+        payloadMode === "text"
+          ? "Write a message to conceal."
+          : "Add at least one file to conceal.",
+      );
       return;
     }
-    if (encrypted && passphrase.length < 8) {
+    if (needsPassphrase) {
       setError("Use a passphrase of at least 8 characters, or leave it blank.");
+      return;
+    }
+    if (stealthBlocked) {
+      setError("Keyed scatter needs a passphrase. Add one, or turn scatter off.");
       return;
     }
     if (tooLarge) {
@@ -120,16 +180,23 @@ export function ConcealPanel() {
     setBusy(true);
     setError(null);
     try {
+      const scatterKey = hardened
+        ? await deriveScatterKey(passphrase)
+        : undefined;
       const payload = encrypted
-        ? await encryptText(message, passphrase)
-        : encoder.encode(message);
-      const embedded = embedPayload(image.pixels, payload, { encrypted });
+        ? await encryptBytes(manifestBytes, passphrase)
+        : manifestBytes;
+      const embedded = embedPayload(image.pixels, payload, {
+        encrypted,
+        scatterKey,
+        matching: hardened,
+      });
       const pixels = {
         width: image.width,
         height: image.height,
         data: embedded.data,
       };
-      const check = extractPayload(pixels);
+      const check = extractPayload(pixels, { scatterKey });
       if (!check.found || !check.crcValid) {
         throw new Error("Internal verification failed. No file was produced.");
       }
@@ -137,7 +204,7 @@ export function ConcealPanel() {
       const url = URL.createObjectURL(blob);
       const filename = safeFilename(
         image.name,
-        encrypted ? "-sealed.png" : "-stego.png",
+        hardened ? "-keyed.png" : encrypted ? "-sealed.png" : "-stego.png",
       );
       resetResult();
       const next = {
@@ -145,9 +212,10 @@ export function ConcealPanel() {
         filename,
         outputSize: blob.size,
         payloadBytes: payload.length,
-        textBytes,
         changedBits: embedded.changedBits,
         encrypted,
+        hardened,
+        entryCount: payloadMode === "text" ? 1 : files.length,
       };
       resultRef.current = next;
       setResult(next);
@@ -163,13 +231,14 @@ export function ConcealPanel() {
       <div className="panel-intro">
         <span className="panel-index">01</span>
         <div>
-          <h2>Conceal a message</h2>
+          <h2>Conceal a payload</h2>
           <p>
-            Write text into the least-significant bits of an image. Add a passphrase to
-            wrap it in AES-256-GCM before embedding.
+            Hide text or files in the RGB least-significant bits of an image. Add a
+            passphrase to encrypt, and turn on keyed scatter + LSB matching to remove the
+            usual sequential-LSB fingerprint.
           </p>
         </div>
-        <span className="panel-badge">RGB / LSB</span>
+        <span className="panel-badge">PAYLOAD / LSB</span>
       </div>
 
       <form className="work-grid" onSubmit={handleSubmit}>
@@ -191,34 +260,127 @@ export function ConcealPanel() {
           />
           {error ? <p className="inline-error">{error}</p> : null}
 
-          <div className="field">
-            <div className="field-head">
-              <label htmlFor="secret-message">Secret message</label>
-              <span className="meter-label">{textBytes} bytes UTF-8</span>
-            </div>
-            <textarea
-              id="secret-message"
-              className="message-input"
-              value={message}
-              onChange={(event) => {
-                setMessage(event.target.value);
+          <div className="mode-switch" role="group" aria-label="Payload type">
+            <button
+              type="button"
+              className={`mode-btn ${payloadMode === "text" ? "is-active" : ""}`}
+              aria-pressed={payloadMode === "text"}
+              onClick={() => {
+                setPayloadMode("text");
                 invalidateResult();
               }}
-              placeholder="Type the text you want to hide…"
-              rows={7}
-              spellCheck={false}
-            />
-            <p className="field-note">
-              The output is always a lossless PNG. Never resize, recompress, or edit the
-              file after sealing it.
-            </p>
+            >
+              <span aria-hidden="true">¶</span> Text
+            </button>
+            <button
+              type="button"
+              className={`mode-btn ${payloadMode === "files" ? "is-active" : ""}`}
+              aria-pressed={payloadMode === "files"}
+              onClick={() => {
+                setPayloadMode("files");
+                invalidateResult();
+              }}
+            >
+              <span aria-hidden="true">▤</span> Files
+            </button>
           </div>
+
+          {payloadMode === "text" ? (
+            <div className="field">
+              <div className="field-head">
+                <label htmlFor="secret-message">Secret message</label>
+                <span className="meter-label">{textBytes} bytes UTF-8</span>
+              </div>
+              <textarea
+                id="secret-message"
+                className="message-input"
+                value={message}
+                onChange={(event) => {
+                  setMessage(event.target.value);
+                  invalidateResult();
+                }}
+                placeholder="Type the text you want to hide…"
+                rows={7}
+                spellCheck={false}
+              />
+              <p className="field-note">
+                The manifest stores the message as a UTF-8 text entry. The output is
+                always a lossless PNG.
+              </p>
+            </div>
+          ) : (
+            <div className="field">
+              <div className="field-head">
+                <label>File payload</label>
+                <span className="meter-label">
+                  {files.length} file{files.length === 1 ? "" : "s"} ·{" "}
+                  {formatBytes(files.reduce((sum, item) => sum + item.data.length, 0))}
+                </span>
+              </div>
+              <input
+                ref={fileInputRef}
+                id="payload-files"
+                className="visually-hidden"
+                type="file"
+                multiple
+                onChange={(event) => {
+                  void addFiles(event.target.files);
+                  event.target.value = "";
+                }}
+              />
+              <div className="file-drop">
+                <button
+                  type="button"
+                  className="file-add"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <span aria-hidden="true">+</span>
+                  {readingFiles ? "Reading files…" : "Add files"}
+                </button>
+                <span className="file-hint">
+                  Any type · up to {formatBytes(capacity)} per image · names and MIME
+                  types travel inside the encrypted manifest
+                </span>
+              </div>
+              {files.length > 0 ? (
+                <ul className="file-list">
+                  {files.map(({ file, data }, index) => (
+                    <li className="file-row" key={`${file.name}-${index}`}>
+                      <span className="file-glyph" aria-hidden="true">
+                        ▤
+                      </span>
+                      <span className="file-meta">
+                        <strong title={file.name}>{file.name}</strong>
+                        <small>
+                          {formatBytes(data.length)} ·{" "}
+                          {file.type || "application/octet-stream"}
+                        </small>
+                      </span>
+                      <button
+                        type="button"
+                        className="file-remove"
+                        onClick={() => removeFile(index)}
+                        aria-label={`Remove ${file.name}`}
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="field-note">
+                  Drop in documents, archives, keys, images — anything that fits. A single
+                  PNG becomes the carrier for the whole set.
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="notes-card compact">
             <p className="eyebrow">Carrier discipline</p>
             <ul>
               <li>Keep the exported PNG untouched — screenshots and chat previews recompress it.</li>
-              <li>Use a passphrase when the message matters. LSB hiding is not encryption.</li>
+              <li>Keyed mode hides the signature and resists common LSB detectors. Encryption still protects the contents.</li>
               <li>Send the passphrase through a different channel than the image.</li>
             </ul>
           </div>
@@ -229,8 +391,8 @@ export function ConcealPanel() {
             <div className="card-heading">
               <span className="tape" aria-hidden="true" />
               <h3>Payload settings</h3>
-              <span className={`status-pill ${encrypted ? "is-secure" : "is-plain"}`}>
-                {encrypted ? "AES-256-GCM" : "unencrypted"}
+              <span className={`status-pill ${hardened ? "is-hardened" : encrypted ? "is-secure" : "is-plain"}`}>
+                {hardened ? "AES + KEYED" : encrypted ? "AES-256-GCM" : "unencrypted"}
               </span>
             </div>
 
@@ -275,12 +437,38 @@ export function ConcealPanel() {
               <p className="field-note">
                 {encrypted
                   ? "PBKDF2-SHA256, 200,000 iterations. The passphrase is never stored."
-                  : "Without a passphrase the message is hidden, not encrypted. Anyone can extract it."}
+                  : "Without a passphrase the payload is hidden, not encrypted."}
               </p>
-              {encrypted && passphrase.length < 8 ? (
+              {needsPassphrase ? (
                 <p className="field-warning">Use at least 8 characters.</p>
               ) : null}
             </div>
+
+            <label className={`stealth-box ${stealth ? "is-on" : ""}`}>
+              <input
+                type="checkbox"
+                checked={stealth}
+                onChange={(event) => {
+                  setStealth(event.target.checked);
+                  invalidateResult();
+                }}
+              />
+              <span className="switch" aria-hidden="true">
+                <i />
+              </span>
+              <span className="stealth-copy">
+                <strong>Keyed scatter + LSB matching</strong>
+                <small>
+                  Scatters header and payload across a passphrase-derived channel
+                  permutation and nudges values ±1 instead of overwriting LSBs.
+                </small>
+              </span>
+            </label>
+            {stealthBlocked ? (
+              <p className="field-warning">
+                Keyed mode requires a passphrase of at least 8 characters.
+              </p>
+            ) : null}
 
             <div className="capacity-block">
               <div className="capacity-top">
@@ -301,22 +489,22 @@ export function ConcealPanel() {
               </div>
               <p className="field-note">
                 {tooLarge
-                  ? "Over capacity. Use a larger image or a shorter message."
-                  : `${formatBytes(Math.max(0, capacity - payloadBytes))} free · 3 bits per pixel`}
+                  ? "Over capacity. Use a larger image or a smaller payload."
+                  : `${formatBytes(Math.max(0, capacity - payloadBytes))} free · 3 bits per pixel · ${payloadMode === "text" ? "1 text entry" : `${files.length} file${files.length === 1 ? "" : "s"}`}`}
                 {encrypted ? " · includes 44 B encryption envelope" : ""}
               </p>
             </div>
           </div>
 
           <button type="submit" className="btn primary wide" disabled={!canSubmit}>
-            {busy ? "Concealing…" : "Conceal message"}
+            {busy ? "Concealing…" : "Conceal payload"}
             <span aria-hidden="true">→</span>
           </button>
 
           {result ? (
             <div className="result-card success reveal-in" data-testid="conceal-result">
               <div className="result-head">
-                <span className="result-stamp">sealed</span>
+                <span className="result-stamp">{result.hardened ? "keyed" : "sealed"}</span>
                 <div>
                   <p className="eyebrow">Output ready</p>
                   <h3>{formatBytes(result.outputSize)} PNG created</h3>
@@ -328,8 +516,8 @@ export function ConcealPanel() {
                   <dd>{formatBytes(result.payloadBytes)}</dd>
                 </div>
                 <div>
-                  <dt>Bits changed</dt>
-                  <dd>{result.changedBits.toLocaleString("en-US")}</dd>
+                  <dt>Entries</dt>
+                  <dd>{result.entryCount}</dd>
                 </div>
                 <div>
                   <dt>Integrity</dt>
@@ -347,18 +535,22 @@ export function ConcealPanel() {
                 Edit payload and re-conceal
               </button>
               <p className="micro-note">
-                Share the PNG, then send the passphrase through a separate channel.
+                {result.hardened
+                  ? "Keyed placement verified. Reveal requires the same passphrase."
+                  : "Share the PNG, then send the passphrase through a separate channel."}
               </p>
             </div>
           ) : (
             <div className="process-note">
               <p className="eyebrow">Pipeline</p>
               <ol>
-                <li>UTF-8 encode</li>
+                <li>{payloadMode === "text" ? "UTF-8 text entry" : `${files.length} file manifest`}</li>
                 <li className={encrypted ? "" : "is-muted"}>
                   {encrypted ? "AES-256-GCM seal" : "encryption skipped"}
                 </li>
-                <li>Write RGB LSBs</li>
+                <li className={hardened ? "" : "is-muted"}>
+                  {hardened ? "Scatter + LSB matching" : "sequential LSB placement"}
+                </li>
                 <li>Verify CRC + export PNG</li>
               </ol>
             </div>

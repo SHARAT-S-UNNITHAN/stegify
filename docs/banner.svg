@@ -1,80 +1,152 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-label="Stegify — image signal workbench">
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-label="Stegify — soft glass steganography workbench">
   <defs>
-    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
-      <path d="M48 0H0V48" fill="none" stroke="#1a37ff" stroke-opacity="0.18" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0b1fd1" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="#071443" stop-opacity="0"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6f7ff"/>
+      <stop offset="0.5" stop-color="#eef1fa"/>
+      <stop offset="1" stop-color="#f8f1ff"/>
     </linearGradient>
+    <radialGradient id="violetBlob" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#8f7bff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#8f7bff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="aquaBlob" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#46c8e8" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#46c8e8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="peachBlob" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffb4a2" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffb4a2" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="word" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6c5ce7"/>
+      <stop offset="0.55" stop-color="#5a8cff"/>
+      <stop offset="1" stop-color="#46c8e8"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6c5ce7"/>
+      <stop offset="0.6" stop-color="#5a8cff"/>
+      <stop offset="1" stop-color="#46c8e8"/>
+    </linearGradient>
+    <linearGradient id="sweep" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#46c8e8" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#46c8e8"/>
+      <stop offset="1" stop-color="#46c8e8" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="blur80" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="80"/>
+    </filter>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="16" stdDeviation="22" flood-color="#4a528c" flood-opacity="0.16"/>
+    </filter>
+    <filter id="glass" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="18" flood-color="#4a528c" flood-opacity="0.12"/>
+    </filter>
   </defs>
 
-  <rect width="1280" height="420" fill="#071443"/>
-  <rect width="1280" height="420" fill="url(#grid)"/>
-  <rect width="1280" height="420" fill="url(#fade)"/>
+  <rect width="1280" height="420" fill="url(#bg)"/>
+  <circle cx="1110" cy="120" r="300" fill="url(#aquaBlob)" filter="url(#blur80)"/>
+  <circle cx="120" cy="360" r="280" fill="url(#peachBlob)" filter="url(#blur80)"/>
+  <circle cx="520" cy="30" r="240" fill="url(#violetBlob)" filter="url(#blur80)"/>
 
-  <!-- corner crop marks -->
-  <path d="M28 62V28h34M1218 28h34v34M1252 358v34h-34M62 392H28v-34" fill="none" stroke="#d6ff3f" stroke-width="2"/>
-
-  <!-- top meta bar -->
-  <rect x="0" y="0" width="1280" height="34" fill="#1a37ff"/>
-  <text x="28" y="23" fill="#ffffff" font-family="Consolas, monospace" font-size="11" letter-spacing="3">STEGIFY / IMAGE SIGNAL WORKBENCH</text>
-  <text x="1252" y="23" text-anchor="end" fill="#d6ff3f" font-family="Consolas, monospace" font-size="11" letter-spacing="2">CASE 001 / LOCAL ENGINE</text>
-
-  <!-- wordmark -->
-  <text x="28" y="196" fill="#ffffff" font-family="'Bahnschrift','Arial Narrow',Impact,sans-serif" font-size="150" font-weight="700" letter-spacing="-4">STEGIFY</text>
-  <rect x="30" y="216" width="560" height="10" fill="#d6ff3f"/>
-
-  <!-- tags -->
-  <g font-family="Consolas, monospace" font-size="11" letter-spacing="2.5">
-    <rect x="30" y="250" width="150" height="30" fill="none" stroke="#d6ff3f" stroke-width="1.5"/>
-    <text x="48" y="270" fill="#d6ff3f">AES-256-GCM</text>
-    <rect x="192" y="250" width="152" height="30" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.5"/>
-    <text x="210" y="270" fill="#ffffff">RGB / 3 BITS</text>
-    <rect x="356" y="250" width="160" height="30" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.5"/>
-    <text x="374" y="270" fill="#ffffff">100% LOCAL</text>
+  <!-- dotted field -->
+  <g fill="#505a8c" fill-opacity="0.14">
+    <circle cx="660" cy="70" r="1.2"/><circle cx="690" cy="70" r="1.2"/><circle cx="720" cy="70" r="1.2"/><circle cx="750" cy="70" r="1.2"/>
+    <circle cx="660" cy="100" r="1.2"/><circle cx="690" cy="100" r="1.2"/><circle cx="720" cy="100" r="1.2"/><circle cx="750" cy="100" r="1.2"/>
+    <circle cx="660" cy="130" r="1.2"/><circle cx="690" cy="130" r="1.2"/><circle cx="720" cy="130" r="1.2"/><circle cx="750" cy="130" r="1.2"/>
   </g>
 
-  <text x="30" y="336" fill="#9aa8ff" font-family="Consolas, monospace" font-size="12" letter-spacing="2">HIDE THE MESSAGE. KEEP THE EVIDENCE. TRUST THE MATH.</text>
+  <!-- top bar -->
+  <rect x="0" y="0" width="1280" height="42" fill="#ffffff" fill-opacity="0.5"/>
+  <rect x="0" y="41" width="1280" height="1" fill="#ffffff" fill-opacity="0.9"/>
+  <g font-family="'Cascadia Code', Consolas, monospace" font-size="10" letter-spacing="2.6">
+    <text x="40" y="26" fill="#5142d8">STEGIFY / SOFT GLASS STEGANOGRAPHY</text>
+    <text x="1240" y="26" text-anchor="end" fill="#6b7392">PAYLOAD / 002 · LOCAL ENGINE</text>
+  </g>
 
-  <!-- signal display -->
-  <g transform="translate(760 70)">
-    <rect width="450" height="270" fill="#0a1850" stroke="#1a37ff" stroke-width="1.5"/>
-    <rect x="1" y="1" width="448" height="30" fill="#1a37ff"/>
-    <text x="12" y="21" fill="#ffffff" font-family="Consolas, monospace" font-size="10" letter-spacing="2.5">CARRIER SCAN</text>
-    <text x="438" y="21" text-anchor="end" fill="#d6ff3f" font-family="Consolas, monospace" font-size="10" letter-spacing="2">S-001 / RGB</text>
+  <!-- brand mark -->
+  <g transform="translate(40 88)">
+    <rect width="58" height="58" rx="18" fill="#ffffff" fill-opacity="0.62" stroke="#ffffff" stroke-width="1.5" filter="url(#glass)"/>
+    <rect x="9" y="9" width="18" height="18" rx="5" fill="url(#mark)"/>
+    <rect x="31" y="9" width="18" height="18" rx="5" fill="#46c8e8"/>
+    <rect x="9" y="31" width="18" height="18" rx="5" fill="#ffb4a2"/>
+    <rect x="31" y="31" width="18" height="18" rx="5" fill="#7be0c3"/>
+  </g>
 
-    <!-- pixel matrix -->
+  <!-- wordmark -->
+  <text x="40" y="262" fill="#1b2140" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,sans-serif" font-size="136" font-weight="700" letter-spacing="-6">STEGI</text>
+  <text x="398" y="262" fill="url(#word)" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,sans-serif" font-size="136" font-weight="700" letter-spacing="-6">FY</text>
+
+  <text x="44" y="300" fill="#3b4568" font-family="'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif" font-size="16">Hide encrypted text or whole files in an image. Recover them with a passphrase.</text>
+  <text x="44" y="324" fill="#6b7392" font-family="'Cascadia Code',Consolas,monospace" font-size="10.5" letter-spacing="2.4">PAYLOAD IN. LIGHT OUT. NO UPLOADS.</text>
+
+  <!-- tags -->
+  <g font-family="'Cascadia Code',Consolas,monospace" font-size="10" letter-spacing="1.6">
+    <rect x="44" y="348" width="132" height="30" rx="15" fill="#ffffff" fill-opacity="0.55" stroke="#ffffff"/>
+    <text x="62" y="367" fill="#5142d8">AES-256-GCM</text>
+    <rect x="186" y="348" width="124" height="30" rx="15" fill="#ffffff" fill-opacity="0.55" stroke="#ffffff"/>
+    <text x="204" y="367" fill="#3b4568">TEXT + FILES</text>
+    <rect x="320" y="348" width="150" height="30" rx="15" fill="#ffffff" fill-opacity="0.55" stroke="#ffffff"/>
+    <text x="338" y="367" fill="#3b4568">KEYED SCATTER</text>
+    <rect x="480" y="348" width="112" height="30" rx="15" fill="#ffffff" fill-opacity="0.55" stroke="#ffffff"/>
+    <text x="498" y="367" fill="#3b4568">100% LOCAL</text>
+  </g>
+
+  <!-- scan card -->
+  <g transform="translate(826 74)" filter="url(#soft)">
+    <rect width="414" height="292" rx="26" fill="#ffffff" fill-opacity="0.52" stroke="#ffffff" stroke-width="1.6"/>
+
+    <text x="22" y="30" fill="#5142d8" font-family="'Cascadia Code',Consolas,monospace" font-size="9" letter-spacing="2.4">CARRIER SCAN</text>
+    <text x="392" y="30" text-anchor="end" fill="#6b7392" font-family="'Cascadia Code',Consolas,monospace" font-size="9" letter-spacing="2">S-002 / RGB</text>
+
+    <!-- matrix -->
     <g>
-      <g fill="#3753ff" fill-opacity="0.85">
-        <rect x="16" y="48" width="46" height="34"/><rect x="70" y="48" width="46" height="34"/><rect x="124" y="48" width="46" height="34"/><rect x="232" y="48" width="46" height="34"/><rect x="340" y="48" width="46" height="34"/><rect x="394" y="48" width="46" height="34"/>
+      <g fill="#ffffff" fill-opacity="0.5" stroke="#ffffff" stroke-opacity="0.8">
+        <rect x="22" y="46" width="25" height="21" rx="4"/><rect x="53" y="46" width="25" height="21" rx="4"/><rect x="84" y="46" width="25" height="21" rx="4"/><rect x="115" y="46" width="25" height="21" rx="4"/><rect x="146" y="46" width="25" height="21" rx="4"/><rect x="177" y="46" width="25" height="21" rx="4"/><rect x="208" y="46" width="25" height="21" rx="4"/><rect x="239" y="46" width="25" height="21" rx="4"/><rect x="270" y="46" width="25" height="21" rx="4"/><rect x="301" y="46" width="25" height="21" rx="4"/><rect x="332" y="46" width="25" height="21" rx="4"/><rect x="363" y="46" width="25" height="21" rx="4"/>
+        <rect x="22" y="73" width="25" height="21" rx="4"/><rect x="53" y="73" width="25" height="21" rx="4"/><rect x="84" y="73" width="25" height="21" rx="4"/><rect x="115" y="73" width="25" height="21" rx="4"/><rect x="146" y="73" width="25" height="21" rx="4"/><rect x="177" y="73" width="25" height="21" rx="4"/><rect x="208" y="73" width="25" height="21" rx="4"/><rect x="239" y="73" width="25" height="21" rx="4"/><rect x="270" y="73" width="25" height="21" rx="4"/><rect x="301" y="73" width="25" height="21" rx="4"/><rect x="332" y="73" width="25" height="21" rx="4"/><rect x="363" y="73" width="25" height="21" rx="4"/>
+        <rect x="22" y="100" width="25" height="21" rx="4"/><rect x="53" y="100" width="25" height="21" rx="4"/><rect x="84" y="100" width="25" height="21" rx="4"/><rect x="115" y="100" width="25" height="21" rx="4"/><rect x="146" y="100" width="25" height="21" rx="4"/><rect x="177" y="100" width="25" height="21" rx="4"/><rect x="208" y="100" width="25" height="21" rx="4"/><rect x="239" y="100" width="25" height="21" rx="4"/><rect x="270" y="100" width="25" height="21" rx="4"/><rect x="301" y="100" width="25" height="21" rx="4"/><rect x="332" y="100" width="25" height="21" rx="4"/><rect x="363" y="100" width="25" height="21" rx="4"/>
+        <rect x="22" y="127" width="25" height="21" rx="4"/><rect x="53" y="127" width="25" height="21" rx="4"/><rect x="84" y="127" width="25" height="21" rx="4"/><rect x="115" y="127" width="25" height="21" rx="4"/><rect x="146" y="127" width="25" height="21" rx="4"/><rect x="177" y="127" width="25" height="21" rx="4"/><rect x="208" y="127" width="25" height="21" rx="4"/><rect x="239" y="127" width="25" height="21" rx="4"/><rect x="270" y="127" width="25" height="21" rx="4"/><rect x="301" y="127" width="25" height="21" rx="4"/><rect x="332" y="127" width="25" height="21" rx="4"/><rect x="363" y="127" width="25" height="21" rx="4"/>
+        <rect x="22" y="154" width="25" height="21" rx="4"/><rect x="53" y="154" width="25" height="21" rx="4"/><rect x="84" y="154" width="25" height="21" rx="4"/><rect x="115" y="154" width="25" height="21" rx="4"/><rect x="146" y="154" width="25" height="21" rx="4"/><rect x="177" y="154" width="25" height="21" rx="4"/><rect x="208" y="154" width="25" height="21" rx="4"/><rect x="239" y="154" width="25" height="21" rx="4"/><rect x="270" y="154" width="25" height="21" rx="4"/><rect x="301" y="154" width="25" height="21" rx="4"/><rect x="332" y="154" width="25" height="21" rx="4"/><rect x="363" y="154" width="25" height="21" rx="4"/>
       </g>
-      <g fill="#ffffff" fill-opacity="0.10">
-        <rect x="178" y="48" width="46" height="34"/><rect x="286" y="48" width="46" height="34"/>
-        <rect x="16" y="90" width="46" height="34"/><rect x="124" y="90" width="46" height="34"/><rect x="286" y="90" width="46" height="34"/><rect x="394" y="90" width="46" height="34"/>
-        <rect x="70" y="132" width="46" height="34"/><rect x="178" y="132" width="46" height="34"/><rect x="232" y="132" width="46" height="34"/><rect x="340" y="132" width="46" height="34"/>
-        <rect x="16" y="174" width="46" height="34"/><rect x="124" y="174" width="46" height="34"/><rect x="232" y="174" width="46" height="34"/><rect x="394" y="174" width="46" height="34"/>
+      <g fill="url(#mark)">
+        <rect x="84" y="46" width="25" height="21" rx="4"/><rect x="208" y="46" width="25" height="21" rx="4"/><rect x="301" y="46" width="25" height="21" rx="4"/>
+        <rect x="53" y="73" width="25" height="21" rx="4"/><rect x="177" y="73" width="25" height="21" rx="4"/><rect x="363" y="73" width="25" height="21" rx="4"/>
+        <rect x="115" y="100" width="25" height="21" rx="4"/><rect x="239" y="100" width="25" height="21" rx="4"/><rect x="332" y="100" width="25" height="21" rx="4"/>
+        <rect x="22" y="127" width="25" height="21" rx="4"/><rect x="146" y="127" width="25" height="21" rx="4"/><rect x="270" y="127" width="25" height="21" rx="4"/>
+        <rect x="84" y="154" width="25" height="21" rx="4"/><rect x="208" y="154" width="25" height="21" rx="4"/><rect x="363" y="154" width="25" height="21" rx="4"/>
       </g>
-      <g fill="#d6ff3f">
-        <rect x="70" y="90" width="46" height="34"/><rect x="232" y="90" width="46" height="34"/>
-        <rect x="16" y="132" width="46" height="34"/><rect x="124" y="132" width="46" height="34"/><rect x="286" y="132" width="46" height="34"/>
-        <rect x="70" y="174" width="46" height="34"/><rect x="178" y="174" width="46" height="34"/><rect x="340" y="174" width="46" height="34"/>
+      <g fill="#bcd8ff">
+        <rect x="146" y="46" width="25" height="21" rx="4"/><rect x="332" y="46" width="25" height="21" rx="4"/>
+        <rect x="270" y="73" width="25" height="21" rx="4"/><rect x="115" y="73" width="25" height="21" rx="4"/>
+        <rect x="53" y="100" width="25" height="21" rx="4"/><rect x="177" y="100" width="25" height="21" rx="4"/>
+        <rect x="239" y="127" width="25" height="21" rx="4"/><rect x="363" y="127" width="25" height="21" rx="4"/>
+        <rect x="22" y="154" width="25" height="21" rx="4"/><rect x="301" y="154" width="25" height="21" rx="4"/>
       </g>
     </g>
 
-    <!-- reticle -->
-    <rect x="222" y="87" width="82" height="82" fill="none" stroke="#d6ff3f" stroke-width="1.2"/>
-    <path d="M263 74v26M263 156v26M198 128h26M302 128h26" stroke="#d6ff3f" stroke-width="1.2"/>
+    <rect x="22" y="186" width="370" height="1.5" fill="url(#sweep)" opacity="0.9"/>
 
-    <!-- readouts -->
-    <line x1="1" y1="226" x2="449" y2="226" stroke="#1a37ff" stroke-opacity="0.4"/>
-    <g font-family="Consolas, monospace">
-      <text x="16" y="246" fill="#9aa8ff" font-size="9" letter-spacing="1.5">CAPACITY</text>
-      <text x="16" y="262" fill="#ffffff" font-size="13" font-weight="700">395.5 KB</text>
-      <text x="160" y="246" fill="#9aa8ff" font-size="9" letter-spacing="1.5">MODE</text>
-      <text x="160" y="262" fill="#ffffff" font-size="13" font-weight="700">AES-256</text>
-      <text x="304" y="246" fill="#9aa8ff" font-size="9" letter-spacing="1.5">STATUS</text>
-      <text x="304" y="262" fill="#d6ff3f" font-size="13" font-weight="700">READY</text>
+    <!-- waveform -->
+    <g transform="translate(22 192)" stroke="#6c5ce7" stroke-width="1.6" fill="none" stroke-linejoin="round">
+      <path d="M0 18 L16 18 L22 8 L28 27 L34 13 L40 22 L46 4 L52 31 L58 18 L74 18 L80 12 L86 24 L92 18 L112 18 L118 3 L124 33 L130 9 L136 26 L142 15 L148 21 L154 6 L160 30 L166 18 L186 18 L192 14 L198 23 L204 18 L224 18 L230 7 L236 31 L242 11 L248 25 L254 17 L260 22 L266 5 L272 32 L278 18 L298 18 L304 10 L310 26 L316 18 L336 18 L342 13 L348 24 L354 18 L370 18"/>
     </g>
+
+    <!-- readout -->
+    <line x1="22" y1="246" x2="392" y2="246" stroke="#505a8c" stroke-opacity="0.14"/>
+    <g font-family="'Cascadia Code',Consolas,monospace">
+      <text x="22" y="264" fill="#6b7392" font-size="8" letter-spacing="1.6">CAPACITY</text>
+      <text x="22" y="282" fill="#1b2140" font-size="12" font-weight="600" letter-spacing="0.4">395.5 KB</text>
+      <text x="152" y="264" fill="#6b7392" font-size="8" letter-spacing="1.6">MANIFEST</text>
+      <text x="152" y="282" fill="#1b2140" font-size="12" font-weight="600" letter-spacing="0.4">text / files</text>
+      <text x="300" y="264" fill="#6b7392" font-size="8" letter-spacing="1.6">STATUS</text>
+      <text x="300" y="282" fill="#5142d8" font-size="12" font-weight="600" letter-spacing="0.4">ready</text>
+    </g>
+  </g>
+
+  <!-- sticker -->
+  <g transform="translate(842 376)" font-family="'Cascadia Code',Consolas,monospace" font-size="8.5" letter-spacing="2">
+    <rect x="0" y="-16" width="382" height="30" rx="15" fill="#ffffff" fill-opacity="0.45" stroke="#ffffff"/>
+    <text x="20" y="3" fill="#6b7392">NO UPLOADS</text>
+    <text x="140" y="3" fill="#6b7392">NO ACCOUNTS</text>
+    <text x="276" y="3" fill="#6b7392">NO TELEMETRY</text>
   </g>
 </svg>

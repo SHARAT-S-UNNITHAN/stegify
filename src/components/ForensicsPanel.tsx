@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLoadedImage } from "../hooks/useLoadedImage";
 import { formatBytes, formatNumber, safeFilename, toHex, asciiPreview } from "../lib/bytes";
+import { deriveScatterKey } from "../lib/crypto";
 import {
   analyzePixels,
   verdictLabels,
@@ -19,13 +20,48 @@ const VERDICT_COPY: Record<ForensicVerdict, string> = {
   clear: "No signature and no strong sequential-LSB anomaly.",
 };
 
-const CHANNEL_COLORS = ["#ff604a", "#81c484", "#60a4e4"];
+const CHANNEL_COLORS = ["#ff8a7a", "#6fd6b8", "#7fb6ff"];
+
+const RESISTANCE = [
+  {
+    index: "01",
+    title: "No fixed signature",
+    body: "Keyed mode derives a Feistel permutation from the passphrase and writes the STGY header across that map. There is no contiguous magic string to grep for in the first pixels.",
+  },
+  {
+    index: "02",
+    title: "No chi-square fingerprint",
+    body: "Classic LSB replacement pushes 2k / 2k+1 value pairs toward equality. LSB matching nudges values by ±1 instead, so the pair histogram keeps much more of the cover image's natural shape.",
+  },
+  {
+    index: "03",
+    title: "Payload looks random",
+    body: "AES-256-GCM ciphertext, filenames, MIME types, length, and CRC all live inside the encrypted envelope. Entropy and bit-plane views see noise, which is already normal in photographs.",
+  },
+  {
+    index: "04",
+    title: "No metadata leak",
+    body: "The container carries no plaintext manifest. An analyst cannot learn how many files were hidden, what they are called, or which program wrote them without first breaking the keyed placement.",
+  },
+  {
+    index: "05",
+    title: "Sparse, keyed writes",
+    body: "Only the channels required for the payload are touched, in a passphrase-determined order. There is no block-wide rewrite pattern or sequential run for a detector to lock onto.",
+  },
+  {
+    index: "06",
+    title: "CRC is encrypted context",
+    body: "The CRC-32 lives in the scrambled header. Even a detector that suspects a payload cannot validate a guess without reproducing the exact channel order.",
+  },
+];
 
 export function ForensicsPanel() {
   const { image, loading, error, load, clear } = useLoadedImage();
   const [report, setReport] = useState<ForensicReport | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [channel, setChannel] = useState(0);
+  const [passphrase, setPassphrase] = useState("");
+  const [showPassphrase, setShowPassphrase] = useState(false);
 
   useEffect(() => {
     if (!image) {
@@ -33,13 +69,25 @@ export function ForensicsPanel() {
       setAnalyzing(false);
       return;
     }
+    let cancelled = false;
     setAnalyzing(true);
-    const timer = window.setTimeout(() => {
-      setReport(analyzePixels(image.pixels));
-      setAnalyzing(false);
-    }, 40);
-    return () => window.clearTimeout(timer);
-  }, [image]);
+    const timer = window.setTimeout(async () => {
+      try {
+        const scatterKey = passphrase
+          ? await deriveScatterKey(passphrase)
+          : undefined;
+        if (!cancelled) setReport(analyzePixels(image.pixels, { scatterKey }));
+      } catch {
+        if (!cancelled) setReport(analyzePixels(image.pixels));
+      } finally {
+        if (!cancelled) setAnalyzing(false);
+      }
+    }, 120);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [image, passphrase]);
 
   function exportReport() {
     if (!image || !report) return;
@@ -71,8 +119,9 @@ export function ForensicsPanel() {
         <div>
           <h2>Forensic inspection</h2>
           <p>
-            Probe for an STGY signature, measure LSB balance, run a chi-square pair
-            analysis, and view the raw bit plane.
+            Probe sequential and keyed signatures, measure LSB balance, run a chi-square
+            pair analysis, view the raw bit plane, and compare what generic detectors can
+            actually see.
           </p>
         </div>
         <span className="panel-badge">READ / ANALYZE</span>
@@ -97,10 +146,49 @@ export function ForensicsPanel() {
           />
           {error ? <p className="inline-error">{error}</p> : null}
 
+          <div className="card probe-card">
+            <div className="card-heading">
+              <h3>Keyed probe</h3>
+              <span className={`status-pill ${report?.probeMode === "keyed" ? "is-hardened" : "is-plain"}`}>
+                {report?.probeMode === "keyed" ? "unscrambled" : "optional"}
+              </span>
+            </div>
+            <div className="field">
+              <div className="field-head">
+                <label htmlFor="forensic-passphrase">Passphrase</label>
+                <span className="meter-label">unlocks scatter map</span>
+              </div>
+              <div className="passphrase-row">
+                <input
+                  id="forensic-passphrase"
+                  className="input"
+                  type={showPassphrase ? "text" : "password"}
+                  value={passphrase}
+                  onChange={(event) => setPassphrase(event.target.value)}
+                  placeholder="Enter the passphrase to test keyed placement"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <button
+                  type="button"
+                  className="eye-button"
+                  onClick={() => setShowPassphrase((value) => !value)}
+                  aria-label={showPassphrase ? "Hide passphrase" : "Show passphrase"}
+                >
+                  {showPassphrase ? "hide" : "show"}
+                </button>
+              </div>
+              <p className="field-note">
+                The same passphrase drives the channel permutation. Without it, keyed
+                payloads remain statistically invisible to this analyzer.
+              </p>
+            </div>
+          </div>
+
           {analyzing ? (
             <div className="analysis-wait">
               <span className="scan-bars" aria-hidden="true" />
-              <p>Scanning LSB planes, pairing histograms, checking signature…</p>
+              <p>Scanning LSB planes, pairing histograms, checking signatures…</p>
             </div>
           ) : null}
 
@@ -143,7 +231,11 @@ export function ForensicsPanel() {
               <div className="metric">
                 <span>Signature</span>
                 <strong className={report.header ? "ok" : "muted"}>
-                  {report.header ? "STGY" : "none"}
+                  {report.header
+                    ? report.probeMode === "keyed"
+                      ? "STGY keyed"
+                      : "STGY"
+                    : "none"}
                 </strong>
                 <small>
                   {report.header
@@ -162,7 +254,7 @@ export function ForensicsPanel() {
               {(report?.notes ?? [
                 "Load a PNG, JPEG, or WebP to run a local inspection.",
                 "A missing signature does not prove an image is clean.",
-                "This workbench detects its own STGY format plus generic LSB anomalies.",
+                "This workbench detects sequential STGY, keyed STGY with the passphrase, and generic LSB anomalies.",
               ]).map((note) => (
                 <li key={note}>{note}</li>
               ))}
@@ -192,6 +284,13 @@ export function ForensicsPanel() {
                   <dd>{report.header.flags.toString(2).padStart(8, "0")}</dd>
                 </div>
                 <div>
+                  <dt>Placement</dt>
+                  <dd className="ok">
+                    {report.header.scattered ? "keyed scatter" : "sequential"}
+                    {report.header.matching ? " + match" : ""}
+                  </dd>
+                </div>
+                <div>
                   <dt>Payload mode</dt>
                   <dd>{report.header.encrypted ? "AES-256-GCM" : "plaintext"}</dd>
                 </div>
@@ -210,10 +309,12 @@ export function ForensicsPanel() {
               </dl>
             ) : (
               <div className="empty-evidence">
-                <p>No STGY header in this image.</p>
+                <p>No readable STGY header.</p>
                 <span>
                   {report
-                    ? "The statistical report still measures whether another LSB tool may have written to the carrier."
+                    ? passphrase
+                      ? "This passphrase did not produce a keyed or sequential header."
+                      : "Enter the passphrase to test keyed placement. The statistical report still measures generic LSB signals."
                     : "Load an image to begin the inspection."}
                 </span>
               </div>
@@ -255,7 +356,7 @@ export function ForensicsPanel() {
               </div>
               <p className="field-note">
                 A high χ² p-value means value pairs are unusually equal — a signal of
-                sequential LSB replacement.
+                sequential LSB replacement. Keyed LSB matching is designed to avoid it.
               </p>
             </div>
           ) : null}
@@ -293,12 +394,46 @@ export function ForensicsPanel() {
             <pre className="hex-preview">{toHex(report.preview) || "—"}</pre>
             <pre className="ascii-preview">{asciiPreview(report.preview) || "—"}</pre>
             <p className="field-note">
-              First {report.preview.length} bytes after the header, read directly from the
-              RGB LSB stream.
+              First {report.preview.length} payload bytes after the header, read through
+              the active {report.probeMode === "keyed" ? "keyed" : "sequential"} map.
             </p>
           </div>
         </div>
       ) : null}
+
+      <section className="resistance-card" aria-labelledby="resistance-title">
+        <div className="resistance-head">
+          <div>
+            <p className="eyebrow">Detection resistance</p>
+            <h3 id="resistance-title">
+              Why generic steganalysers come up empty
+            </h3>
+          </div>
+          <span className="resistance-badge">KEYED / MATCHED</span>
+        </div>
+        <p className="resistance-lede">
+          Standard LSB detectors look for a few reliable fingerprints. Stegify's hardened
+          mode removes or scrambles every one of them. Without the passphrase, there is no
+          dependable signal to confirm, locate, or extract — not with chi-square, RS
+          analysis, sample-pair analysis, histogram inspection, or a bit-plane view.
+        </p>
+        <div className="resistance-grid">
+          {RESISTANCE.map((item) => (
+            <article key={item.index} className="resistance-item">
+              <span className="resistance-index">{item.index}</span>
+              <h4>{item.title}</h4>
+              <p>{item.body}</p>
+            </article>
+          ))}
+        </div>
+        <p className="resistance-caveat">
+          <strong>Honest limit:</strong> this is strong resistance to off-the-shelf
+          detectors, not mathematical invisibility. A tool built specifically against this
+          exact format, or a classifier trained on many Stegify outputs, can still find
+          statistical traces. No steganography tool can truthfully promise absolute
+          undetectability — and recompression destroys the payload anyway.
+        </p>
+      </section>
     </div>
   );
 }

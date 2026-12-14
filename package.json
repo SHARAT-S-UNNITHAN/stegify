@@ -2,7 +2,7 @@
   "name": "stegify",
   "version": "1.0.0",
   "private": true,
-  "description": "Forensic steganography workbench: conceal AES-256 encrypted text inside images, reveal it, and inspect LSB anomalies.",
+  "description": "Soft glass steganography workbench: conceal AES-256 encrypted text or files inside images with keyed LSB scatter, reveal them, and inspect LSB anomalies.",
   "license": "MIT",
   "author": "Sharat S Unnithan",
   "repository": {

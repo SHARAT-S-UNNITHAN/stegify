@@ -45,7 +45,8 @@ async function conceal(page) {
   await upload(page, "cover-image", fixturePath);
   await page.locator("#secret-message").fill(SECRET);
   await page.locator("#conceal-passphrase").fill(PASSPHRASE);
-  await page.getByRole("button", { name: "Conceal message", exact: true }).click();
+  await page.locator(".stealth-box").click();
+  await page.getByRole("button", { name: "Conceal payload", exact: true }).click();
   await page.locator('[data-testid="conceal-result"]').waitFor({ state: "visible" });
   await page.waitForTimeout(350);
 }
@@ -54,7 +55,7 @@ async function reveal(page) {
   await page.getByRole("tab", { name: /Reveal/ }).click();
   await upload(page, "reveal-image", stegoPath);
   await page.locator("#reveal-passphrase").fill(PASSPHRASE);
-  await page.getByRole("button", { name: "Reveal message", exact: true }).click();
+  await page.getByRole("button", { name: "Reveal payload", exact: true }).click();
   await page.locator('[data-testid="reveal-result"]').waitFor({ state: "visible" });
   await page.waitForTimeout(350);
 }
@@ -62,7 +63,9 @@ async function reveal(page) {
 async function inspect(page) {
   await page.getByRole("tab", { name: /Forensics/ }).click();
   await upload(page, "forensic-image", stegoPath);
-  await page.locator(".verdict-card").waitFor({ state: "visible" });
+  await page.locator("#forensic-passphrase").fill(PASSPHRASE);
+  await page.locator(".verdict-signature").waitFor({ state: "visible" });
+  await page.locator(".resistance-card").waitFor({ state: "visible" });
   await page.locator("canvas").waitFor({ state: "visible" });
   await page.waitForTimeout(500);
 }
@@ -90,7 +93,7 @@ async function main() {
   ensureFixture();
   const browser = await launchBrowser();
   const context = await browser.newContext({
-    viewport: { width: 1440, height: 1040 },
+    viewport: { width: 1440, height: 1220 },
     deviceScaleFactor: 1,
     acceptDownloads: true,
   });
@@ -134,14 +137,10 @@ async function main() {
   await mobile.goto(baseUrl, { waitUntil: "networkidle" });
   await conceal(mobile);
   await hideTopbar(mobile);
-  await mobile.evaluate(() => {
-    const workbench = document.querySelector("#workbench");
-    if (workbench) {
-      window.scrollTo(0, workbench.getBoundingClientRect().top + window.scrollY);
-    }
-  });
   await mobile.waitForTimeout(300);
-  await mobile.screenshot({ path: resolve(shots, "mobile.png") });
+  await mobile.locator(".workbench").screenshot({
+    path: resolve(shots, "mobile.png"),
+  });
   await showTopbar(mobile);
   await mobileContext.close();
 

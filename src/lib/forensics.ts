@@ -33,6 +33,7 @@ export interface ForensicReport {
   crcValid: boolean | null;
   anomalyScore: number;
   verdict: ForensicVerdict;
+  probeMode: "none" | "sequential" | "keyed";
   preview: Uint8Array;
   notes: string[];
 }
@@ -98,7 +99,10 @@ function analyzeChannel(
   };
 }
 
-export function analyzePixels(pixels: PixelBuffer): ForensicReport {
+export function analyzePixels(
+  pixels: PixelBuffer,
+  options: { scatterKey?: Uint8Array | null } = {},
+): ForensicReport {
   const pixelCount = pixels.width * pixels.height;
   const channels = [0, 1, 2].map((channel) =>
     analyzeChannel(pixels.data, channel, pixelCount),
@@ -107,7 +111,18 @@ export function analyzePixels(pixels: PixelBuffer): ForensicReport {
   const total = Math.max(1, pixelCount * 3);
   const lsbRatio = lsbOnes / total;
 
-  const extraction = extractPayload(pixels);
+  let extraction = extractPayload(pixels);
+  let probeMode: ForensicReport["probeMode"] = extraction.found
+    ? "sequential"
+    : "none";
+  if ((!extraction.found || extraction.header.scattered) && options.scatterKey) {
+    const keyed = extractPayload(pixels, { scatterKey: options.scatterKey });
+    if (keyed.found) {
+      extraction = keyed;
+      probeMode = "keyed";
+    }
+  }
+
   const header = extraction.found ? extraction.header : null;
   const crcValid = extraction.found ? extraction.crcValid : null;
   const payloadBytes = header ? header.payloadLength : null;
@@ -150,24 +165,46 @@ export function analyzePixels(pixels: PixelBuffer): ForensicReport {
     pixels,
     previewLength,
     header ? HEADER_BYTES : 0,
+    probeMode === "keyed" ? { scatterKey: options.scatterKey } : {},
   );
 
   const notes: string[] = [];
   if (header && crcValid) {
+    const placement =
+      probeMode === "keyed"
+        ? "Keyed v2 placement recovered with the supplied passphrase."
+        : "Sequential v2 placement.";
     notes.push(
-      `STGY v${header.version} header verified. ${header.encrypted ? "Payload is AES-256-GCM encrypted." : "Payload is plaintext (not encrypted)."}`,
+      `STGY v${header.version} header verified. ${header.encrypted ? "Payload is AES-256-GCM encrypted." : "Payload is plaintext (not encrypted)."} ${placement}`,
     );
+    if (header.scattered || header.matching) {
+      notes.push(
+        `Embedding hardening: ${header.scattered ? "keyed scatter" : "sequential"}${header.matching ? " + LSB matching" : ""}. Chi-square and pair-deviation tests lose their usual target.`,
+      );
+    }
   } else if (header) {
     notes.push("STGY header found, but the declared payload failed validation.");
-  } else {
-    notes.push("No STGY signature. Other steganography tools may use different formats.");
-  }
-  if (averageP > 0.35) {
+  } else if (options.scatterKey) {
     notes.push(
-      "Chi-square pair equalisation is consistent with sequential LSB replacement.",
+      "No sequential or keyed STGY signature matched this passphrase. A different passphrase or carrier may have been used.",
     );
   } else {
-    notes.push("Chi-square pairing does not show strong sequential LSB replacement.");
+    notes.push(
+      "No sequential STGY signature. If the image was sealed in keyed mode, enter its passphrase to unscramble the channel map.",
+    );
+  }
+  if (probeMode !== "keyed") {
+    if (averageP > 0.35) {
+      notes.push(
+        "Chi-square pair equalisation is consistent with sequential LSB replacement.",
+      );
+    } else {
+      notes.push("Chi-square pairing does not show strong sequential LSB replacement.");
+    }
+  } else {
+    notes.push(
+      "Keyed LSB matching avoids the pair-equalisation fingerprint that sequential replacement leaves.",
+    );
   }
   notes.push("Heuristic score only. Recompression, resizing, or editing destroys LSB payloads.");
 
@@ -184,6 +221,7 @@ export function analyzePixels(pixels: PixelBuffer): ForensicReport {
     crcValid,
     anomalyScore,
     verdict,
+    probeMode,
     preview,
     notes,
   };

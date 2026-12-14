@@ -6,15 +6,15 @@ import { ForensicsPanel } from "./components/ForensicsPanel";
 type TabId = "conceal" | "reveal" | "inspect";
 
 const TABS: Array<{ id: TabId; index: string; label: string; sub: string }> = [
-  { id: "conceal", index: "01", label: "Conceal", sub: "embed + encrypt" },
-  { id: "reveal", index: "02", label: "Reveal", sub: "extract + decrypt" },
-  { id: "inspect", index: "03", label: "Forensics", sub: "detect + analyze" },
+  { id: "conceal", index: "01", label: "Conceal", sub: "embed text or files" },
+  { id: "reveal", index: "02", label: "Reveal", sub: "unlock and recover" },
+  { id: "inspect", index: "03", label: "Forensics", sub: "probe + analyze" },
 ];
 
-const MATRIX = Array.from({ length: 108 }, (_, index) => {
-  const wave = Math.sin(index / 5.2) + Math.cos(index / 9.5);
-  if (wave > 1.28) return "hot";
-  if (index % 17 === 0 || index % 23 === 0) return "blue";
+const MATRIX = Array.from({ length: 120 }, (_, index) => {
+  const wave = Math.sin(index / 5.4) + Math.cos(index / 8.8);
+  if (wave > 1.25) return "hot";
+  if (index % 19 === 0 || index % 27 === 0) return "blue";
   if (index % 7 === 0 || index % 11 === 0) return "dim";
   return "";
 });
@@ -24,17 +24,21 @@ function App() {
 
   return (
     <div className="app">
+      <div className="page-mesh" aria-hidden="true" />
       <div className="page-grid" aria-hidden="true" />
 
       <header className="topbar">
         <div className="topbar-inner">
           <a className="brand" href="#top" aria-label="Stegify home">
-            <span className="brand-mark">
-              S<span className="brand-pixel" />
+            <span className="brand-mark" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
             </span>
             <span className="brand-text">
               <strong>STEGIFY</strong>
-              <small>image signal workbench</small>
+              <small>soft glass steganography</small>
             </span>
           </a>
           <div className="topbar-right">
@@ -42,9 +46,9 @@ function App() {
               <i aria-hidden="true" />
               local engine
             </span>
-            <span className="case-chip">CASE / 001</span>
+            <span className="case-chip">PAYLOAD / 002</span>
             <a className="topbar-cta" href="#workbench">
-              open console <span aria-hidden="true">↘</span>
+              open workbench <span aria-hidden="true">↘</span>
             </a>
           </div>
         </div>
@@ -61,17 +65,17 @@ function App() {
               <h1 id="hero-title">
                 <span className="hero-line">Hide a</span>
                 <span className="hero-line">
-                  <span className="outline-word">message.</span>
+                  <span className="outline-word">payload.</span>
                 </span>
-                <span className="hero-line">Leave no</span>
+                <span className="hero-line">Leave only</span>
                 <span className="hero-line">
-                  <span className="mark-word">visible trace.</span>
+                  <span className="mark-word">light.</span>
                 </span>
               </h1>
               <p className="lede">
-                Embed AES-256 encrypted text in an ordinary image, recover it with a
-                passphrase, or scan a carrier for LSB evidence. A local-only workbench
-                built for people who treat pixels as evidence.
+                Embed encrypted text or whole files in an ordinary image, recover them with
+                a passphrase, and inspect a carrier the way a steganalyst would. Keyed
+                scatter and LSB matching remove the fingerprints generic detectors rely on.
               </p>
               <div className="hero-actions">
                 <a className="btn primary" href="#workbench">
@@ -83,25 +87,25 @@ function App() {
               </div>
               <dl className="hero-specs">
                 <div>
-                  <dt>Carrier</dt>
-                  <dd>RGB · 3 bits / px</dd>
+                  <dt>Payloads</dt>
+                  <dd>Text + files</dd>
                 </div>
                 <div>
                   <dt>Crypto</dt>
                   <dd>AES-256-GCM</dd>
                 </div>
                 <div>
-                  <dt>Runtime</dt>
-                  <dd>100% local</dd>
+                  <dt>Hardening</dt>
+                  <dd>Keyed scatter</dd>
                 </div>
               </dl>
             </div>
 
             <div className="hero-visual">
-              <div className="scan-card">
+              <div className="scan-card glass">
                 <div className="scan-head">
                   <span>carrier scan</span>
-                  <span>S-001 / RGB</span>
+                  <span>S-002 / RGB</span>
                 </div>
                 <div className="scan-display">
                   <div className="matrix" aria-hidden="true">
@@ -115,7 +119,7 @@ function App() {
                   <span className="scan-sweep" aria-hidden="true" />
                   <span className="scan-reticle" aria-hidden="true" />
                   <span className="scan-tag tag-tl">lsb / bit 0</span>
-                  <span className="scan-tag tag-br">3 bits / pixel</span>
+                  <span className="scan-tag tag-br">keyed map</span>
                 </div>
                 <div className="scan-wave" aria-hidden="true">
                   <svg viewBox="0 0 420 76" preserveAspectRatio="none">
@@ -133,8 +137,8 @@ function App() {
                     <strong>395.5 kb</strong>
                   </div>
                   <div>
-                    <span>mode</span>
-                    <strong>aes-256</strong>
+                    <span>manifest</span>
+                    <strong>text / files</strong>
                   </div>
                   <div>
                     <span>status</span>
@@ -157,7 +161,7 @@ function App() {
                 workbench / live
               </div>
               <div className="console-meta">
-                <span>STG-001</span>
+                <span>STG-002</span>
                 <span aria-hidden="true">/</span>
                 <span>browser-only</span>
               </div>
@@ -206,37 +210,76 @@ function App() {
           <section className="method" id="method" aria-label="How Stegify works">
             <article className="method-block method-white">
               <span className="method-index">01</span>
-              <h2>Write into the carrier</h2>
+              <h2>Hide any payload</h2>
               <p>
-                Every pixel contributes three RGB channels. One payload bit replaces the
-                least-significant bit of each channel, in sequence, until the container is
-                complete.
+                Choose text or drop in files. Stegify packs them into one manifest and
+                writes it into the least-significant bit of each RGB channel — three bits
+                per pixel.
               </p>
-              <span className="method-meta">3 bits / pixel</span>
+              <span className="method-meta">text + files / 3 bits per pixel</span>
             </article>
             <article className="method-block method-blue">
               <span className="method-index">02</span>
-              <h2>Seal before hiding</h2>
+              <h2>Seal and scatter</h2>
               <p>
-                A passphrase derives a 256-bit key with PBKDF2-SHA256. AES-GCM encrypts and
-                authenticates the text before it touches the image.
+                AES-256-GCM encrypts the manifest. In keyed mode, a passphrase-derived
+                Feistel permutation decides which channels carry which bit, and LSB
+                matching nudges values ±1.
               </p>
-              <span className="method-meta">authenticated</span>
+              <span className="method-meta">authenticated + keyed + matched</span>
             </article>
             <article className="method-block method-lime">
               <span className="method-index">03</span>
               <h2>Inspect the trace</h2>
               <p>
-                The forensic console checks the STGY header, verifies CRC-32, and measures
-                chi-square pair equalisation across every channel.
+                The forensic console tests sequential and keyed signatures, CRC-32,
+                chi-square pair equalisation, entropy, and the bit plane — then explains
+                what each detector can and cannot see.
               </p>
-              <span className="method-meta">signature + heuristic</span>
+              <span className="method-meta">signature + statistics + limits</span>
             </article>
+          </section>
+
+          <section className="resistance-strip" aria-label="Detection resistance summary">
+            <div className="resistance-strip-head">
+              <span className="section-index">04</span>
+              <div>
+                <h2>Why the payload is hard to find</h2>
+                <p>
+                  Hardened mode removes the three fingerprints that generic LSB tools
+                  depend on.
+                </p>
+              </div>
+            </div>
+            <div className="resistance-strip-grid">
+              <div>
+                <strong>No fixed header</strong>
+                <p>
+                  The STGY magic, length, and CRC are scattered through a
+                  passphrase-derived channel order. A signature scan of the first pixels
+                  finds ordinary image noise.
+                </p>
+              </div>
+              <div>
+                <strong>No chi-square signature</strong>
+                <p>
+                  Sequential replacement equalises 2k / 2k+1 value pairs. LSB matching
+                  moves values by ±1 instead, so pair histograms keep their natural skew.
+                </p>
+              </div>
+              <div>
+                <strong>Nothing readable leaks</strong>
+                <p>
+                  Text, filenames, MIME types, and CRC all sit inside the AES-GCM envelope.
+                  Entropy and bit-plane views see ciphertext, not structure.
+                </p>
+              </div>
+            </div>
           </section>
 
           <section className="limits" aria-label="Operational limits">
             <div className="limits-head">
-              <span className="section-index">04</span>
+              <span className="section-index">05</span>
               <h2>Operational limits</h2>
             </div>
             <div className="limits-grid">
@@ -245,8 +288,8 @@ function App() {
                 recompress images. LSB payloads do not survive that.
               </p>
               <p>
-                <strong>Hiding ≠ encryption.</strong> Without a passphrase, anyone who knows
-                the format can read the payload.
+                <strong>Resistant ≠ invisible.</strong> A detector built for this exact
+                format, or a classifier trained on many outputs, can still find traces.
               </p>
               <p>
                 <strong>Forensics is heuristic.</strong> A clean report cannot prove an image
@@ -264,12 +307,12 @@ function App() {
               STEGIFY
             </div>
             <div className="footer-tagline">
-              <span>signal in.</span>
-              <span>signal out.</span>
+              <span>payload in.</span>
+              <span>light out.</span>
             </div>
           </div>
 
-          <div className="credit-card">
+          <div className="credit-card glass">
             <div className="credit-monogram" aria-hidden="true">
               SU
             </div>
@@ -278,8 +321,9 @@ function App() {
               <h2>Sharat S Unnithan</h2>
               <p>
                 Final-year BCA student from Kerala, India — focused on cybersecurity,
-                OSINT, and web development. This workbench was designed and engineered end
-                to end.
+                OSINT, and web development. Stegify was designed and engineered end to end:
+                interface, container, crypto envelope, keyed scatter engine, forensic
+                analysis, and test suite.
               </p>
             </div>
             <div className="credit-links">

@@ -27,6 +27,32 @@ describe("forensic analysis", () => {
     expect(Array.from(report.preview.slice(0, 4))).toEqual([...payload.slice(0, 4)]);
     expect(report.channels).toHaveLength(3);
     expect(report.capacity).toBeGreaterThan(payload.length);
+    expect(report.probeMode).toBe("sequential");
+  });
+
+  it("detects a keyed payload only with the right scatter key", () => {
+    const pixels = makeNoise(240, 180);
+    const key = new Uint8Array(32).map((_, index) => (index * 11 + 5) & 0xff);
+    const payload = new TextEncoder().encode("Scattered evidence.");
+    const embedded = embedPayload(pixels, payload, {
+      encrypted: true,
+      scatterKey: key,
+      matching: true,
+    });
+
+    const blind = analyzePixels({ ...pixels, data: embedded.data });
+    expect(blind.header).toBeNull();
+    expect(blind.probeMode).toBe("none");
+
+    const keyed = analyzePixels(
+      { ...pixels, data: embedded.data },
+      { scatterKey: key },
+    );
+    expect(keyed.header?.scattered).toBe(true);
+    expect(keyed.crcValid).toBe(true);
+    expect(keyed.probeMode).toBe("keyed");
+    expect(keyed.verdict).toBe("signature");
+    expect(Array.from(keyed.preview.slice(0, 4))).toEqual([...payload.slice(0, 4)]);
   });
 
   it("reports no signature on a clean image", () => {
