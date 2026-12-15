@@ -175,7 +175,7 @@ warnings, and a separate analysis mode.
 
 ## Quick start
 
-**Requirements:** Node.js 20+ and a modern browser with Web Crypto and Canvas 2D.
+**Requirements:** Node.js 22.12+ and a modern browser with Web Crypto and Canvas 2D.
 
 ```bash
 git clone https://github.com/SHARAT-S-UNNITHAN/stegify.git
@@ -468,6 +468,7 @@ stegify/
 ├─ .github/workflows/
 │  ├─ ci.yml                   # unit + build + distribution + browser jobs
 │  └─ release.yml              # tagged single-file release asset
+├─ .github/dependabot.yml      # weekly npm + Actions update PRs
 ├─ index.html
 └─ vite.config.ts
 ```
