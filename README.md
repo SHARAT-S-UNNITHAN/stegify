@@ -18,7 +18,7 @@ A local-only steganography workbench built as a soft glass laboratory.
 ![stack](https://img.shields.io/badge/stack-Vite%20%2B%20React%2019-46c8e8?style=flat-square&labelColor=edfbff)
 ![license](https://img.shields.io/badge/license-MIT-7be0c3?style=flat-square&labelColor=ecfdf7)
 
-[**Quick start**](#quick-start) · [**How it works**](#how-it-works) · [**Detection resistance**](#detection-resistance) · [**Forensics**](#forensic-methodology) · [**Credits**](#credits)
+[**Quick start**](#quick-start) · [**Features**](#features) · [**How it works**](#how-it-works) · [**Detection resistance**](#detection-resistance) · [**Forensics**](#forensic-methodology) · [**Credits**](#credits)
 
 </div>
 
@@ -31,6 +31,7 @@ A local-only steganography workbench built as a soft glass laboratory.
 
 - [The soft glass lab](#the-soft-glass-lab)
 - [What it does](#what-it-does)
+- [Features](#features)
 - [Screenshots](#screenshots)
 - [Quick start](#quick-start)
 - [How it works](#how-it-works)
@@ -83,6 +84,60 @@ telemetry. Images are decoded, modified, and re-encoded entirely in the browser.
 Most web stego demos hide plaintext and stop. Stegify treats the payload as evidence:
 a versioned container, authenticated encryption, CRC validation, explicit carrier
 warnings, and a separate analysis mode.
+
+---
+
+## Features
+
+### Payloads and capacity
+- **UTF-8 text** or **up to 64 arbitrary files** in one versioned manifest.
+- Filenames and MIME types travel with the payload, so recovery preserves the original shape.
+- **Live capacity meter** with per-entry overhead, plus embedding-rate warnings when a
+  carrier is too small or too smooth for the payload.
+- **Carrier texture score** estimates how well a cover will absorb LSB changes.
+
+### Encryption and placement
+- **AES-256-GCM** authenticated encryption with **PBKDF2-SHA256, 200,000 iterations**.
+- Fresh 16-byte salt and 12-byte IV for every seal; the passphrase is never stored or logged.
+- Wrong passphrases fail GCM authentication instead of returning garbage.
+- **RGB LSB placement** with optional **keyed Feistel scatter** and **LSB matching**.
+- **Per-image scatter salt** (STGY v3), so identical payloads use different channel orders.
+- **STGY v2 compatibility** keeps older carriers readable.
+
+### Compression and verification
+- **Gzip compression** before encryption when it saves at least 24 bytes.
+- **CRC-32** validation on every extraction, plus an automatic round-trip check after sealing.
+- **SHA-256 ledger** for the cover, stored payload, and exported PNG.
+- **Pixel-level diff heatmap** showing exactly which channels changed.
+
+### Reveal
+- Probes **sequential and keyed** signatures, including partial header recovery.
+- Decrypts, decompresses, and restores **text or every embedded file** as individual downloads.
+- Reports container version, flags, CRC status, payload size, and gzip state.
+
+### Forensics and evidence
+- STGY signature check with declared length and CRC verification.
+- Per-channel **LSB balance**, **Shannon entropy**, and **chi-square pair analysis**.
+- **RS analysis** and **sample-pair analysis (SPA)** replacement estimates.
+- Combined **LSB anomaly score** with heuristic notes.
+- **Bit-plane viewer** and **raw LSB hex/ASCII preview** through the active map.
+- **PNG chunk and metadata inspection** (`IHDR`, CRC validity, `tEXt`, `zTXt`, `iTXt`, `eXIf`).
+- **Evidence ZIP bundle**: original file, `report.json`, `manifest.json`, `CUSTODY.txt`, and
+  `SHA256SUMS.txt` with case ID, examiner, location, and UTC timestamps.
+- Explicit detector-resistance card separating **detection** from **decryption**.
+
+### Offline and privacy
+- **100% local**: no uploads, accounts, analytics, or remote API calls.
+- **Installable PWA** with an offline service-worker shell.
+- **Single-file HTML build** that runs from `file://` on air-gapped machines.
+- Responsive **soft glass** interface with keyboard-accessible tabs and labels.
+
+### Engineering
+- TypeScript throughout, hand-written CSS, and no UI or crypto dependencies beyond the browser.
+- **47 Vitest tests across 9 suites**, covering containers, crypto, compression, forensics,
+  PNG parsing, ZIP output, and evidence bundles.
+- **Three-job CI** (unit, build/distribution, browser round-trip) and a tagged release pipeline.
+- Published **[STGY v3 format specification](docs/FORMAT.md)** with a worked test vector.
 
 ---
 
