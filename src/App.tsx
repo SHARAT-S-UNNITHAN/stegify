@@ -46,7 +46,7 @@ function App() {
               <i aria-hidden="true" />
               local engine
             </span>
-            <span className="case-chip">PAYLOAD / 002</span>
+            <span className="case-chip">PAYLOAD / 003</span>
             <a className="topbar-cta" href="#workbench">
               open workbench <span aria-hidden="true">↘</span>
             </a>
@@ -74,7 +74,7 @@ function App() {
               </h1>
               <p className="lede">
                 Embed encrypted text or whole files in an ordinary image, recover them with
-                a passphrase, and inspect a carrier the way a steganalyst would. Keyed
+                a passphrase, and inspect a carrier the way a steganalyst would. Salted
                 scatter and LSB matching remove the fingerprints generic detectors rely on.
               </p>
               <div className="hero-actions">
@@ -105,7 +105,7 @@ function App() {
               <div className="scan-card glass">
                 <div className="scan-head">
                   <span>carrier scan</span>
-                  <span>S-002 / RGB</span>
+                  <span>S-003 / RGB</span>
                 </div>
                 <div className="scan-display">
                   <div className="matrix" aria-hidden="true">
@@ -119,7 +119,7 @@ function App() {
                   <span className="scan-sweep" aria-hidden="true" />
                   <span className="scan-reticle" aria-hidden="true" />
                   <span className="scan-tag tag-tl">lsb / bit 0</span>
-                  <span className="scan-tag tag-br">keyed map</span>
+                  <span className="scan-tag tag-br">salted map</span>
                 </div>
                 <div className="scan-wave" aria-hidden="true">
                   <svg viewBox="0 0 420 76" preserveAspectRatio="none">
@@ -315,7 +315,39 @@ function App() {
 
           <div className="credit-card glass">
             <div className="credit-monogram" aria-hidden="true">
-              SU
+              <svg viewBox="0 0 160 160" role="presentation">
+                <defs>
+                  <linearGradient id="credit-bg" x1="12" y1="6" x2="148" y2="156" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stopColor="#1b2350" />
+                    <stop offset="0.56" stopColor="#3a2f86" />
+                    <stop offset="1" stopColor="#0f7595" />
+                  </linearGradient>
+                  <linearGradient id="credit-line" x1="12" y1="12" x2="148" y2="148" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stopColor="#7be0c3" />
+                    <stop offset="0.55" stopColor="#46c8e8" />
+                    <stop offset="1" stopColor="#8f7bff" />
+                  </linearGradient>
+                  <radialGradient id="credit-glow" cx="0" cy="0" r="1" gradientTransform="translate(126 24) rotate(132) scale(82)">
+                    <stop stopColor="#7be0c3" stopOpacity="0.34" />
+                    <stop offset="1" stopColor="#7be0c3" stopOpacity="0" />
+                  </radialGradient>
+                </defs>
+                <rect width="160" height="160" rx="38" fill="url(#credit-bg)" />
+                <rect width="160" height="160" rx="38" fill="url(#credit-glow)" />
+                <rect x="1.5" y="1.5" width="157" height="157" rx="36.5" fill="none" stroke="#ffffff" strokeOpacity="0.18" strokeWidth="3" />
+                <g fill="url(#credit-line)">
+                  <rect x="22" y="22" width="7" height="7" rx="2" />
+                  <rect x="32" y="22" width="7" height="7" rx="2" opacity="0.72" />
+                  <rect x="22" y="32" width="7" height="7" rx="2" opacity="0.72" />
+                </g>
+                <text x="80" y="103" textAnchor="middle" fill="#ffffff" fontFamily="'Segoe UI Variable Display','Segoe UI',Inter,system-ui,sans-serif" fontSize="66" fontWeight="650" letterSpacing="-3.5">
+                  SU
+                </text>
+                <rect x="57" y="116" width="46" height="3" rx="1.5" fill="url(#credit-line)" />
+                <text x="80" y="136" textAnchor="middle" fill="#dff8ff" fillOpacity="0.72" fontFamily="'Cascadia Code',Consolas,monospace" fontSize="7.4" letterSpacing="2.2">
+                  SECURITY · OSINT · WEB
+                </text>
+              </svg>
             </div>
             <div className="credit-copy">
               <span className="credit-label">Designed &amp; built by</span>

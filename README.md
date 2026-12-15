@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/banner.svg" alt="Stegify — soft glass steganography workbench: AES-256-GCM, text and files, keyed scatter, 100% local" width="100%" />
+<img src="docs/banner.svg" alt="Stegify — soft glass steganography workbench: AES-256-GCM, text and files, salted scatter, 100% local" width="100%" />
 
 <br />
 
@@ -11,6 +11,8 @@ A local-only steganography workbench built as a soft glass laboratory.
 ![tests](https://img.shields.io/badge/tests-47%20passing-6c5ce7?style=flat-square&labelColor=f3f0ff&logo=vitest&logoColor=6c5ce7)
 ![runtime](https://img.shields.io/badge/runtime-100%25%20local-46c8e8?style=flat-square&labelColor=edfbff)
 ![offline](https://img.shields.io/badge/offline-PWA%20%2B%20single--file-7be0c3?style=flat-square&labelColor=ecfdf7)
+![pipeline](https://img.shields.io/badge/pipeline-tests%20%C2%B7%20build%20%C2%B7%20browser-5a8cff?style=flat-square&labelColor=eef3ff)
+![release](https://img.shields.io/badge/release-tagged%20single--file-8f7bff?style=flat-square&labelColor=f4f0ff)
 ![crypto](https://img.shields.io/badge/crypto-AES--256--GCM-6c5ce7?style=flat-square&labelColor=f3f0ff)
 ![payloads](https://img.shields.io/badge/payloads-text%20%2B%20files-ff8f7a?style=flat-square&labelColor=fff1ee)
 ![stack](https://img.shields.io/badge/stack-Vite%20%2B%20React%2019-46c8e8?style=flat-square&labelColor=edfbff)
@@ -130,10 +132,12 @@ npm run dev
 Open **http://localhost:5173**.
 
 ```bash
-npm test        # Vitest — stego, payload, crypto, forensics, evidence
-npm run build   # TypeScript check + production bundle
-npm run preview # serve dist/ locally
-npm run build:single # also emit dist/stegify-single.html
+npm test          # Vitest — stego, payload, crypto, forensics, evidence
+npm run build     # TypeScript check + production bundle
+npm run preview   # serve dist/ locally
+npm run build:single  # also emit dist/stegify-single.html
+npm run check:dist    # verify manifest, icons, single-file budget
+npm run verify:browser # start preview + run the browser round-trip
 ```
 
 `npm run build` emits a static `dist/` folder. There is no server-side component, so it can
@@ -302,11 +306,20 @@ Stegify is designed to work with no network at all.
 | **Static site** | `npm run build` | `dist/` can be served by any static host or opened from a local server. |
 | **Installable PWA** | Production build | `public/manifest.webmanifest` plus `public/sw.js` cache the shell after the first visit. Install from the browser menu; the app then opens standalone and offline. |
 | **Single-file HTML** | `npm run build:single` | Writes `dist/stegify-single.html` with CSS and JS inlined. Runs directly from `file://`, useful on air-gapped machines. |
-| **CI** | `.github/workflows/ci.yml` | Runs tests, typecheck, production build, and the single-file bundle on every push to `main`. |
+| **CI** | `.github/workflows/ci.yml` | Unit tests, build + distribution checks, and a Playwright browser round-trip on every push and pull request. |
+| **Release** | `.github/workflows/release.yml` | Tagging `v*` runs the full suite, builds the single-file bundle, and publishes it with a SHA-256 checksum on GitHub Releases. |
 
 Offline mode does not change the threat model: everything still runs locally, and no
 passphrase or payload leaves the tab. The service worker only caches same-origin shell
 assets; it does not cache or transmit user files.
+
+Cut a release by pushing a version tag; the release workflow tests, bundles, and attaches
+`stegify-single.html` with a SHA-256 checksum:
+
+```bash
+git tag v1.1.0
+git push origin v1.1.0
+```
 
 ---
 
@@ -384,17 +397,22 @@ stegify/
 │  ├─ make-fixture.mjs         # generates the demo cover image (pure Node PNG)
 │  ├─ make-icons.mjs           # renders PWA icons from icon.svg
 │  ├─ bundle-single.mjs        # inlines the production build into one HTML file
+│  ├─ check-dist.mjs           # validates PWA assets and bundle-size budget
+│  ├─ ci-verify.mjs            # starts preview + runs the browser round-trip
 │  ├─ screenshot.mjs           # Playwright capture pipeline
 │  └─ verify.mjs               # browser round-trip smoke test
 ├─ docs/
 │  ├─ FORMAT.md                # STGY v3 specification + test vector
 │  ├─ banner.svg               # README banner
+│  ├─ monogram.svg             # author monogram
 │  └─ screenshots/
 ├─ public/
 │  ├─ manifest.webmanifest     # PWA manifest
 │  ├─ sw.js                    # offline shell cache
 │  ├─ icon.svg, icon-192.png, icon-512.png
-├─ .github/workflows/ci.yml    # test + build + single-file verification
+├─ .github/workflows/
+│  ├─ ci.yml                   # unit + build + distribution + browser jobs
+│  └─ release.yml              # tagged single-file release asset
 ├─ index.html
 └─ vite.config.ts
 ```
@@ -435,6 +453,10 @@ a wrong-passphrase guard, a multi-file payload round-trip, a gzip conceal/reveal
 forensic RS/SPA plus evidence ZIP export, an offline service-worker reload, and the
 single-file bundle loaded directly from `file://` in a headless browser.
 
+`npm run check:dist` validates the PWA manifest, icons, service worker, and the 512 KiB
+single-file budget. CI runs that check in the build job and the browser round-trip in a
+separate job; tagged pushes additionally publish the single-file bundle as a release asset.
+
 ---
 
 ## Screenshot pipeline
@@ -464,7 +486,7 @@ Chromium fallback.
 <table>
   <tr>
     <td align="center" width="150" valign="middle">
-      <div style="font-family: 'Segoe UI', system-ui, sans-serif; font-size: 42px; font-weight: 700; color: #ffffff; background: linear-gradient(135deg, #6c5ce7, #5a8cff 55%, #46c8e8); border-radius: 22px; padding: 22px 16px; letter-spacing: -2px;">SU</div>
+      <img src="docs/monogram.svg" alt="Sharat S Unnithan monogram" width="110" height="110" />
     </td>
     <td valign="middle" style="padding-left: 24px;">
       <sub><strong>DESIGNED &amp; BUILT BY</strong></sub>

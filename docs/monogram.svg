@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Sharat S Unnithan monogram">
+  <defs>
+    <linearGradient id="mbg" x1="12" y1="6" x2="148" y2="156" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1b2350"/>
+      <stop offset="0.56" stop-color="#3a2f86"/>
+      <stop offset="1" stop-color="#0f7595"/>
+    </linearGradient>
+    <linearGradient id="mline" x1="12" y1="12" x2="148" y2="148" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7be0c3"/>
+      <stop offset="0.55" stop-color="#46c8e8"/>
+      <stop offset="1" stop-color="#8f7bff"/>
+    </linearGradient>
+    <radialGradient id="mglow" cx="0" cy="0" r="1" gradientTransform="translate(126 24) rotate(132) scale(82)">
+      <stop stop-color="#7be0c3" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#7be0c3" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="mshadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#10152f" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+
+  <rect width="160" height="160" rx="38" fill="url(#mbg)" filter="url(#mshadow)"/>
+  <rect width="160" height="160" rx="38" fill="url(#mglow)"/>
+  <rect x="1.5" y="1.5" width="157" height="157" rx="36.5" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="3"/>
+
+  <g fill="url(#mline)">
+    <rect x="22" y="22" width="7" height="7" rx="2"/>
+    <rect x="32" y="22" width="7" height="7" rx="2" opacity="0.72"/>
+    <rect x="22" y="32" width="7" height="7" rx="2" opacity="0.72"/>
+  </g>
+
+  <text
+    x="80"
+    y="103"
+    text-anchor="middle"
+    fill="#ffffff"
+    font-family="'Segoe UI Variable Display','Segoe UI','Inter',system-ui,sans-serif"
+    font-size="66"
+    font-weight="650"
+    letter-spacing="-3.5"
+  >SU</text>
+
+  <rect x="57" y="116" width="46" height="3" rx="1.5" fill="url(#mline)"/>
+  <text
+    x="80"
+    y="136"
+    text-anchor="middle"
+    fill="#dff8ff"
+    fill-opacity="0.72"
+    font-family="'Cascadia Code',Consolas,monospace"
+    font-size="7.4"
+    letter-spacing="2.2"
+  >SECURITY · OSINT · WEB</text>
+</svg>

@@ -2,7 +2,7 @@
   "name": "stegify",
   "version": "1.0.0",
   "private": true,
-  "description": "Soft glass steganography workbench: conceal AES-256 encrypted text or files inside images with keyed LSB scatter, reveal them, and inspect LSB anomalies.",
+  "description": "Soft glass steganography workbench: conceal AES-256 encrypted text or files inside images with salted LSB scatter, reveal them, and inspect LSB anomalies.",
   "license": "MIT",
   "author": "Sharat S Unnithan",
   "repository": {
@@ -17,6 +17,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:single": "npm run build && node scripts/bundle-single.mjs",
+    "check:dist": "node scripts/check-dist.mjs",
+    "verify:browser": "node scripts/ci-verify.mjs",
     "icons": "node scripts/make-icons.mjs",
     "preview": "vite preview",
     "test": "vitest run",

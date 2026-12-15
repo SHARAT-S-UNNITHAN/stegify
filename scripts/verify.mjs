@@ -10,7 +10,20 @@ const textStego = resolve(here, "fixtures/verify-keyed.png");
 const fileStego = resolve(here, "fixtures/verify-files.png");
 const compressedStego = resolve(here, "fixtures/verify-compressed.png");
 const evidenceZip = resolve(here, "fixtures/verify-evidence.zip");
-const browser = await chromium.launch({ channel: "msedge" });
+const baseUrl = process.env.PREVIEW_URL || "http://127.0.0.1:4173";
+
+async function launchBrowser() {
+  for (const channel of ["msedge", "chrome"]) {
+    try {
+      return await chromium.launch({ channel });
+    } catch {
+      // Fall through to the next installed channel.
+    }
+  }
+  return chromium.launch();
+}
+
+const browser = await launchBrowser();
 const context = await browser.newContext({
   acceptDownloads: true,
   viewport: { width: 1440, height: 1180 },
@@ -23,7 +36,7 @@ page.on("console", (message) => {
 });
 
 ensureFixture();
-await page.goto("http://127.0.0.1:4173", { waitUntil: "networkidle" });
+await page.goto(baseUrl, { waitUntil: "networkidle" });
 
 const secret = "keyed verification — files and text";
 const passphrase = "soft-glass-key-2026";
