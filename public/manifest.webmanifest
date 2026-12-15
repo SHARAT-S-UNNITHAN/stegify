@@ -1,0 +1,32 @@
+{
+  "name": "Stegify — Soft Glass Steganography Workbench",
+  "short_name": "Stegify",
+  "description": "Hide encrypted text or files inside images with keyed LSB scatter, reveal them, and inspect carriers like a steganalyst. Runs entirely in your browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#eef1fa",
+  "theme_color": "#eef1fa",
+  "categories": ["security", "utilities", "productivity"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

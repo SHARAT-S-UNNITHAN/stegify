@@ -82,4 +82,29 @@ describe("forensic analysis", () => {
     expect(chiSquareSurvival(127, 127)).toBeLessThan(0.6);
     expect(chiSquareSurvival(2000, 127)).toBeLessThan(0.001);
   });
+
+  it("raises RS and SPA replacement estimates after sequential embedding", () => {
+    const width = 180;
+    const height = 140;
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const index = (y * width + x) * 4;
+        data[index] = Math.round((x / width) * 120 + 40);
+        data[index + 1] = Math.round((y / height) * 110 + 60);
+        data[index + 2] = Math.round(((x + y) / (width + height)) * 140 + 30);
+        data[index + 3] = 255;
+      }
+    }
+    const pixels: PixelBuffer = { width, height, data };
+    const clean = analyzePixels(pixels);
+    const payload = new Uint8Array(6000).fill(0xa5);
+    const embedded = embedPayload(pixels, payload);
+    const report = analyzePixels({ ...pixels, data: embedded.data });
+
+    expect(report.spaRate).toBeGreaterThan(clean.spaRate + 0.15);
+    expect(report.rsRate).toBeGreaterThan(clean.rsRate);
+    expect(report.channels[0].rsRate).toBeGreaterThanOrEqual(0);
+    expect(report.channels[0].spaRate).toBeLessThanOrEqual(1);
+  });
 });

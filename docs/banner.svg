@@ -60,7 +60,7 @@
   <rect x="0" y="41" width="1280" height="1" fill="#ffffff" fill-opacity="0.9"/>
   <g font-family="'Cascadia Code', Consolas, monospace" font-size="10" letter-spacing="2.6">
     <text x="40" y="26" fill="#5142d8">STEGIFY / SOFT GLASS STEGANOGRAPHY</text>
-    <text x="1240" y="26" text-anchor="end" fill="#6b7392">PAYLOAD / 002 · LOCAL ENGINE</text>
+    <text x="1240" y="26" text-anchor="end" fill="#6b7392">PAYLOAD / 003 · LOCAL ENGINE</text>
   </g>
 
   <!-- brand mark -->
@@ -86,7 +86,7 @@
     <rect x="186" y="348" width="124" height="30" rx="15" fill="#ffffff" fill-opacity="0.55" stroke="#ffffff"/>
     <text x="204" y="367" fill="#3b4568">TEXT + FILES</text>
     <rect x="320" y="348" width="150" height="30" rx="15" fill="#ffffff" fill-opacity="0.55" stroke="#ffffff"/>
-    <text x="338" y="367" fill="#3b4568">KEYED SCATTER</text>
+    <text x="338" y="367" fill="#3b4568">SALTED SCATTER</text>
     <rect x="480" y="348" width="112" height="30" rx="15" fill="#ffffff" fill-opacity="0.55" stroke="#ffffff"/>
     <text x="498" y="367" fill="#3b4568">100% LOCAL</text>
   </g>
@@ -96,7 +96,7 @@
     <rect width="414" height="292" rx="26" fill="#ffffff" fill-opacity="0.52" stroke="#ffffff" stroke-width="1.6"/>
 
     <text x="22" y="30" fill="#5142d8" font-family="'Cascadia Code',Consolas,monospace" font-size="9" letter-spacing="2.4">CARRIER SCAN</text>
-    <text x="392" y="30" text-anchor="end" fill="#6b7392" font-family="'Cascadia Code',Consolas,monospace" font-size="9" letter-spacing="2">S-002 / RGB</text>
+    <text x="392" y="30" text-anchor="end" fill="#6b7392" font-family="'Cascadia Code',Consolas,monospace" font-size="9" letter-spacing="2">S-003 / RGB</text>
 
     <!-- matrix -->
     <g>

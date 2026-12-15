@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLoadedImage } from "../hooks/useLoadedImage";
 import { formatBytes, safeFilename } from "../lib/bytes";
+import { maybeDecompress } from "../lib/compress";
 import { decryptBytes, deriveScatterKey } from "../lib/crypto";
 import { downloadText } from "../lib/image";
 import {
@@ -26,6 +27,7 @@ interface RevealResult {
   encrypted: boolean;
   scattered: boolean;
   matching: boolean;
+  compressed: boolean;
   payloadBytes: number;
   crcValid: boolean;
 }
@@ -143,6 +145,15 @@ export function RevealPanel() {
         inner = extraction.payload;
       }
 
+      let packed = false;
+      try {
+        const decompressed = await maybeDecompress(inner);
+        packed = decompressed !== inner;
+        inner = decompressed;
+      } catch {
+        throw new Error("The compressed payload could not be decompressed.");
+      }
+
       const manifest = decodeManifest(inner);
       const entries: RevealedEntry[] = manifest.entries.map((entry) => {
         const url = URL.createObjectURL(
@@ -159,6 +170,7 @@ export function RevealPanel() {
         encrypted: extraction.header.encrypted,
         scattered: extraction.header.scattered,
         matching: extraction.header.matching,
+        compressed: packed,
         payloadBytes: extraction.payload.length,
         crcValid: extraction.crcValid,
       });
@@ -411,6 +423,11 @@ export function RevealPanel() {
                   CRC mismatch. The image was modified or the payload is damaged.
                 </p>
               ) : null}
+              {result.compressed ? (
+                <p className="micro-note">
+                  gzip manifest detected inside the envelope and expanded locally.
+                </p>
+              ) : null}
 
               {revealedText !== null ? (
                 <div className="button-row">
@@ -441,9 +458,9 @@ export function RevealPanel() {
               <p className="eyebrow">Extraction order</p>
               <ol>
                 <li>Try keyed map, then sequential</li>
-                <li>Read STGY v2 header + CRC</li>
+                <li>Read STGY v2/v3 header + CRC</li>
                 <li>Decrypt only if flagged</li>
-                <li>Decode text / file manifest</li>
+                <li>Decompress, then decode manifest</li>
               </ol>
             </div>
           )}

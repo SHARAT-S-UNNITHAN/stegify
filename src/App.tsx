@@ -95,8 +95,8 @@ function App() {
                   <dd>AES-256-GCM</dd>
                 </div>
                 <div>
-                  <dt>Hardening</dt>
-                  <dd>Keyed scatter</dd>
+                  <dt>Placement</dt>
+                  <dd>Salted scatter</dd>
                 </div>
               </dl>
             </div>
@@ -161,7 +161,7 @@ function App() {
                 workbench / live
               </div>
               <div className="console-meta">
-                <span>STG-002</span>
+                <span>STG-003</span>
                 <span aria-hidden="true">/</span>
                 <span>browser-only</span>
               </div>
@@ -212,11 +212,11 @@ function App() {
               <span className="method-index">01</span>
               <h2>Hide any payload</h2>
               <p>
-                Choose text or drop in files. Stegify packs them into one manifest and
-                writes it into the least-significant bit of each RGB channel — three bits
-                per pixel.
+                Choose text or drop in files. Stegify packs them into one manifest,
+                gzip-compresses it when that saves space, and writes it into the
+                least-significant bit of each RGB channel — three bits per pixel.
               </p>
-              <span className="method-meta">text + files / 3 bits per pixel</span>
+              <span className="method-meta">text + files / compressed / 3 bits per pixel</span>
             </article>
             <article className="method-block method-blue">
               <span className="method-index">02</span>
@@ -233,10 +233,11 @@ function App() {
               <h2>Inspect the trace</h2>
               <p>
                 The forensic console tests sequential and keyed signatures, CRC-32,
-                chi-square pair equalisation, entropy, and the bit plane — then explains
-                what each detector can and cannot see.
+                chi-square, RS and sample-pair estimates, PNG metadata, and the bit plane
+                — then exports a hashed evidence bundle and explains what detectors can
+                and cannot see.
               </p>
-              <span className="method-meta">signature + statistics + limits</span>
+              <span className="method-meta">signature + statistics + evidence</span>
             </article>
           </section>
 
@@ -255,9 +256,9 @@ function App() {
               <div>
                 <strong>No fixed header</strong>
                 <p>
-                  The STGY magic, length, and CRC are scattered through a
-                  passphrase-derived channel order. A signature scan of the first pixels
-                  finds ordinary image noise.
+                  The STGY magic, length, CRC, and a fresh per-image salt are scattered
+                  through a passphrase-derived channel order. A signature scan of the first
+                  pixels finds ordinary image noise.
                 </p>
               </div>
               <div>

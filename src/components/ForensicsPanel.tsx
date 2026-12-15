@@ -2,13 +2,16 @@ import { useEffect, useState } from "react";
 import { useLoadedImage } from "../hooks/useLoadedImage";
 import { formatBytes, formatNumber, safeFilename, toHex, asciiPreview } from "../lib/bytes";
 import { deriveScatterKey } from "../lib/crypto";
+import { buildEvidenceBundle, type CustodyFields } from "../lib/evidence";
 import {
   analyzePixels,
   verdictLabels,
   type ForensicReport,
   type ForensicVerdict,
 } from "../lib/forensics";
+import { hashBlob, shortHash } from "../lib/hash";
 import { downloadJson } from "../lib/image";
+import { describePngColor, inspectPng, type PngInspection } from "../lib/png";
 import { ImageDrop } from "./ImageDrop";
 import { BitPlaneView } from "./BitPlaneView";
 
@@ -62,6 +65,35 @@ export function ForensicsPanel() {
   const [channel, setChannel] = useState(0);
   const [passphrase, setPassphrase] = useState("");
   const [showPassphrase, setShowPassphrase] = useState(false);
+  const [png, setPng] = useState<PngInspection | null>(null);
+  const [carrierHash, setCarrierHash] = useState("");
+  const [custody, setCustody] = useState<CustodyFields>({
+    caseId: "",
+    examiner: "",
+    location: "",
+    notes: "",
+  });
+  const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    if (!image) {
+      setPng(null);
+      setCarrierHash("");
+      return;
+    }
+    let cancelled = false;
+    void image.file.arrayBuffer().then((buffer) => {
+      if (cancelled) return;
+      const bytes = new Uint8Array(buffer);
+      setPng(inspectPng(bytes));
+      void hashBlob(new Blob([bytes as unknown as BlobPart])).then((hash) => {
+        if (!cancelled) setCarrierHash(hash);
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [image]);
 
   useEffect(() => {
     if (!image) {
@@ -110,6 +142,27 @@ export function ForensicsPanel() {
       },
       safeFilename(image.name, "-forensic-report.json"),
     );
+  }
+
+  async function exportEvidence() {
+    if (!image || !report) return;
+    setExporting(true);
+    try {
+      const bundle = await buildEvidenceBundle(
+        image,
+        report,
+        custody,
+        verdictLabels[report.verdict],
+      );
+      const url = URL.createObjectURL(bundle.blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = bundle.filename;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4_000);
+    } finally {
+      setExporting(false);
+    }
   }
 
   return (
@@ -229,6 +282,16 @@ export function ForensicsPanel() {
                 <small>{report.lsbEntropy.toFixed(3)} bits entropy</small>
               </div>
               <div className="metric">
+                <span>RS estimate</span>
+                <strong>{(report.rsRate * 100).toFixed(1)}%</strong>
+                <small>regular/singular groups</small>
+              </div>
+              <div className="metric">
+                <span>SPA estimate</span>
+                <strong>{(report.spaRate * 100).toFixed(1)}%</strong>
+                <small>sample-pair analysis</small>
+              </div>
+              <div className="metric">
                 <span>Signature</span>
                 <strong className={report.header ? "ok" : "muted"}>
                   {report.header
@@ -278,6 +341,18 @@ export function ForensicsPanel() {
                 <div>
                   <dt>Version</dt>
                   <dd>v{report.header.version}</dd>
+                </div>
+                <div>
+                  <dt>Scatter salt</dt>
+                  <dd title={report.header.salt ? toHex(report.header.salt).replaceAll(" ", "") : ""}>
+                    {report.header.salt
+                      ? shortHash(toHex(report.header.salt).replaceAll(" ", ""), 16)
+                      : "none"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Carrier SHA-256</dt>
+                  <dd title={carrierHash}>{shortHash(carrierHash, 18)}</dd>
                 </div>
                 <div>
                   <dt>Flags</dt>
@@ -337,7 +412,8 @@ export function ForensicsPanel() {
                   <span>LSB 1s</span>
                   <span>χ² p</span>
                   <span>Pair dev</span>
-                  <span>Entropy</span>
+                  <span>RS</span>
+                  <span>SPA</span>
                 </div>
                 {report.channels.map((item) => (
                   <div className="channel-row" key={item.channel}>
@@ -350,13 +426,143 @@ export function ForensicsPanel() {
                     <span>{(item.ratio * 100).toFixed(2)}%</span>
                     <span>{item.chiSquareP.toFixed(3)}</span>
                     <span>{(item.pairDeviation * 100).toFixed(2)}%</span>
-                    <span>{item.byteEntropy.toFixed(2)}</span>
+                    <span>{(item.rsRate * 100).toFixed(1)}%</span>
+                    <span>{(item.spaRate * 100).toFixed(1)}%</span>
                   </div>
                 ))}
               </div>
               <p className="field-note">
                 A high χ² p-value means value pairs are unusually equal — a signal of
                 sequential LSB replacement. Keyed LSB matching is designed to avoid it.
+              </p>
+            </div>
+          ) : null}
+
+          {image ? (
+            <div className="card metadata-card">
+              <div className="card-heading">
+                <h3>Carrier metadata</h3>
+                <span className="evidence-id">PNG CHUNKS</span>
+              </div>
+              {png ? (
+                <>
+                  <dl className="evidence-table">
+                    <div>
+                      <dt>Dimensions</dt>
+                      <dd>
+                        {png.width} × {png.height}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Color</dt>
+                      <dd>{describePngColor(png.colorType)}</dd>
+                    </div>
+                    <div>
+                      <dt>Bit depth</dt>
+                      <dd>{png.bitDepth}</dd>
+                    </div>
+                    <div>
+                      <dt>Chunks</dt>
+                      <dd>
+                        {png.chunks.length} ·{" "}
+                        {png.chunks.every((chunk) => chunk.crcValid) ? "CRCs valid" : "CRC mismatch"}
+                      </dd>
+                    </div>
+                  </dl>
+                  {png.metadata.length > 0 ? (
+                    <ul className="metadata-list">
+                      {png.metadata.map((chunk) => (
+                        <li key={`${chunk.offset}-${chunk.type}`}>
+                          <strong>{chunk.type}</strong>
+                          <span>{chunk.text || `${chunk.length} bytes`}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="field-note">
+                      No tEXt, zTXt, iTXt, or eXIf chunks. The carrier does not advertise
+                      camera, editor, or software metadata.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="field-note">
+                  Chunk-level inspection is available for PNG carriers. JPEG and WebP
+                  files are still analyzed pixel-by-pixel after browser decode.
+                </p>
+              )}
+            </div>
+          ) : null}
+
+          {image && report ? (
+            <div className="card custody-card">
+              <div className="card-heading">
+                <span className="tape" aria-hidden="true" />
+                <h3>Evidence bundle</h3>
+                <span className="evidence-id">ZIP</span>
+              </div>
+              <div className="custody-grid">
+                <label>
+                  <span>Case ID</span>
+                  <input
+                    className="input"
+                    value={custody.caseId}
+                    onChange={(event) =>
+                      setCustody((current) => ({ ...current, caseId: event.target.value }))
+                    }
+                    placeholder="CASE-2026-001"
+                  />
+                </label>
+                <label>
+                  <span>Examiner</span>
+                  <input
+                    className="input"
+                    value={custody.examiner}
+                    onChange={(event) =>
+                      setCustody((current) => ({ ...current, examiner: event.target.value }))
+                    }
+                    placeholder="Name or initials"
+                  />
+                </label>
+                <label className="wide">
+                  <span>Location</span>
+                  <input
+                    className="input"
+                    value={custody.location}
+                    onChange={(event) =>
+                      setCustody((current) => ({ ...current, location: event.target.value }))
+                    }
+                    placeholder="Device, collection point, or workstation"
+                  />
+                </label>
+                <label className="wide">
+                  <span>Custody notes</span>
+                  <textarea
+                    className="input"
+                    rows={2}
+                    value={custody.notes}
+                    onChange={(event) =>
+                      setCustody((current) => ({ ...current, notes: event.target.value }))
+                    }
+                    placeholder="How the file was obtained and handled"
+                  />
+                </label>
+              </div>
+              <p className="hash-preview" title={carrierHash}>
+                SHA-256 {shortHash(carrierHash, 32)}
+              </p>
+              <button
+                type="button"
+                className="btn primary wide"
+                onClick={() => void exportEvidence()}
+                disabled={exporting}
+              >
+                {exporting ? "Packing evidence…" : "Export evidence ZIP"}
+                <span aria-hidden="true">↓</span>
+              </button>
+              <p className="micro-note">
+                Contains the original file, report JSON, custody record, and SHA-256
+                ledger. Built locally; nothing leaves this browser.
               </p>
             </div>
           ) : null}

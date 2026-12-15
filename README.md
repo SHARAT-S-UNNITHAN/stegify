@@ -8,8 +8,9 @@
 
 A local-only steganography workbench built as a soft glass laboratory.
 
-![tests](https://img.shields.io/badge/tests-30%20passing-6c5ce7?style=flat-square&labelColor=f3f0ff&logo=vitest&logoColor=6c5ce7)
+![tests](https://img.shields.io/badge/tests-47%20passing-6c5ce7?style=flat-square&labelColor=f3f0ff&logo=vitest&logoColor=6c5ce7)
 ![runtime](https://img.shields.io/badge/runtime-100%25%20local-46c8e8?style=flat-square&labelColor=edfbff)
+![offline](https://img.shields.io/badge/offline-PWA%20%2B%20single--file-7be0c3?style=flat-square&labelColor=ecfdf7)
 ![crypto](https://img.shields.io/badge/crypto-AES--256--GCM-6c5ce7?style=flat-square&labelColor=f3f0ff)
 ![payloads](https://img.shields.io/badge/payloads-text%20%2B%20files-ff8f7a?style=flat-square&labelColor=fff1ee)
 ![stack](https://img.shields.io/badge/stack-Vite%20%2B%20React%2019-46c8e8?style=flat-square&labelColor=edfbff)
@@ -33,6 +34,7 @@ A local-only steganography workbench built as a soft glass laboratory.
 - [How it works](#how-it-works)
 - [Detection resistance](#detection-resistance)
 - [Forensic methodology](#forensic-methodology)
+- [Offline and distribution](#offline-and-distribution)
 - [Security model](#security-model)
 - [Limits and honest caveats](#limits-and-honest-caveats)
 - [Project structure](#project-structure)
@@ -59,11 +61,12 @@ telemetry. Images are decoded, modified, and re-encoded entirely in the browser.
 | Stack | **Vite 6 · React 19 · TypeScript** |
 | Styling | **Hand-written CSS**, no framework or component library |
 | Crypto | **Web Crypto API** — PBKDF2-SHA256 + AES-256-GCM |
-| Placement | **RGB LSB**, sequential or keyed Feistel scatter |
-| Payloads | **UTF-8 text + arbitrary files**, one versioned manifest |
+| Placement | **RGB LSB**, sequential or keyed Feistel scatter with per-image salt |
+| Payloads | **UTF-8 text + arbitrary files**, one versioned manifest, optional gzip |
 | Hardening | **Keyed scatter + LSB matching** |
-| Tests | **Vitest** — 30 passing across 4 suites |
-| Runtime | **Static client-side app** |
+| Evidence | **SHA-256 ledger, PNG chunk inspection, store-only ZIP bundle** |
+| Tests | **Vitest** — 47 passing across 9 suites |
+| Runtime | **Static client-side app**, installable PWA and single-file build |
 
 ---
 
@@ -71,9 +74,9 @@ telemetry. Images are decoded, modified, and re-encoded entirely in the browser.
 
 | Mode | What happens |
 |---|---|
-| **01 · Conceal** | Load a cover image, write text or add any number of files, optionally seal the manifest with AES-256-GCM, and optionally enable keyed scatter + LSB matching. The result is verified, CRC-checked, and exported as a lossless PNG. |
-| **02 · Reveal** | Probe sequential and keyed signatures, validate the CRC-32, decrypt with the passphrase, and recover text or every embedded file — each offered as a download. |
-| **03 · Forensics** | Report the STGY signature, per-channel LSB balance, Shannon entropy, chi-square pair equalisation, a bit-plane viewer, a raw LSB hex dump, and a downloadable JSON evidence report. A dedicated card explains exactly which generic detector signals are removed. |
+| **01 · Conceal** | Load a cover image, write text or add any number of files, optionally seal the manifest with AES-256-GCM, and optionally enable keyed scatter + LSB matching. The manifest is gzip-compressed when that saves space. The result is verified, CRC-checked, hashed, compared against the cover in a diff heatmap, and exported as a lossless PNG. |
+| **02 · Reveal** | Probe sequential and keyed signatures, validate the CRC-32, decrypt with the passphrase, decompress the manifest, and recover text or every embedded file — each offered as a download. |
+| **03 · Forensics** | Report the STGY signature, per-channel LSB balance, Shannon entropy, chi-square pair equalisation, **RS and sample-pair estimates**, a bit-plane viewer, a raw LSB hex dump, PNG chunk metadata, and an exportable **ZIP evidence bundle** with SHA-256 hashes and chain-of-custody fields. A dedicated card explains exactly which generic detector signals are removed. |
 
 Most web stego demos hide plaintext and stop. Stegify treats the payload as evidence:
 a versioned container, authenticated encryption, CRC validation, explicit carrier
@@ -127,34 +130,48 @@ npm run dev
 Open **http://localhost:5173**.
 
 ```bash
-npm test        # Vitest — stego, payload, crypto, forensics
+npm test        # Vitest — stego, payload, crypto, forensics, evidence
 npm run build   # TypeScript check + production bundle
 npm run preview # serve dist/ locally
+npm run build:single # also emit dist/stegify-single.html
 ```
 
 `npm run build` emits a static `dist/` folder. There is no server-side component, so it can
 be hosted anywhere that serves static files — or run locally with any static server.
 
+The production build registers a service worker, so after one visit the workbench opens
+offline. `npm run build:single` produces **`dist/stegify-single.html`**, a fully inlined
+HTML file that runs from `file://` with no server and no network.
+
+The on-disk container is specified in **[docs/FORMAT.md](docs/FORMAT.md)**, including the
+v3 header layout, scatter derivation, compression rule, and a worked test vector.
+
 ---
 
 ## How it works
 
-### 1 · The STGY v2 container
+### 1 · The STGY v3 container
 
-Every payload begins with a 14-byte header written into the carrier's LSB stream:
+Every payload begins with a 14-byte header plus a 16-byte per-image scatter salt, written
+into the carrier's LSB stream:
 
 | Offset | Size | Field |
 |---:|---:|---|
 | 0 | 4 | Magic `STGY` |
-| 4 | 1 | Container version (`2`) |
+| 4 | 1 | Container version (`3`) |
 | 5 | 1 | Flags — bit 0 encrypted, bit 1 scattered, bit 2 matching |
 | 6 | 4 | Payload length, unsigned 32-bit big-endian |
 | 10 | 4 | CRC-32 of the payload |
-| 14 | n | Payload bytes |
+| 14 | 16 | Random scatter salt (fresh for every seal) |
+| 30 | n | Payload bytes |
 
-Capacity is `floor(width × height × 3 / 8)` bytes total, and the largest payload is
-`floor((width × height × 3 − 14 × 8) / 8)` bytes. The three RGB channels carry bits;
+Payload bytes start at channel `30 × 8 = 240`. Capacity is
+`floor(width × height × 3 / 8)` bytes total, and the largest v3 payload is
+`floor((width × height × 3 − 30 × 8) / 8)` bytes. The three RGB channels carry bits;
 alpha is ignored.
+
+The reader still accepts **v2** images: a 14-byte header with no salt and the payload
+starting at byte 14 through the same optional scatter map.
 
 ### 2 · The payload manifest
 
@@ -187,15 +204,29 @@ With a passphrase, hardened mode changes both *where* and *how* bits are written
 2. The key seeds a **6-round Feistel permutation** with cycle walking over the RGB channel
    domain — a bijection that maps logical payload positions to scattered physical channels
    without allocating a multi-megabyte shuffle table.
-3. The header and payload are written through that permutation, so the magic string, length,
-   and CRC are not contiguous.
-4. **LSB matching** nudges a channel value by ±1 instead of forcing its parity. The embedded
+3. The header, the per-image salt, and the payload are written through that permutation, so
+   the magic string, length, and CRC are not contiguous.
+4. The payload map is re-keyed with `SHA-256("stegify/scatter/v3\0" || scatterKey || salt)`.
+   The 240 channels reserved for the header and salt are excluded from the payload domain.
+   Two images sealed with the same passphrase and payload therefore use different channel
+   orders.
+5. **LSB matching** nudges a channel value by ±1 instead of forcing its parity. The embedded
    bit is still correct, but the `2k / 2k+1` histogram is not flattened.
 
 Hardened mode requires a passphrase and forces encryption. Without the passphrase, neither
 the scatter map nor the payload can be reconstructed.
 
-### 5 · Encryption envelope (optional, required for hardened mode)
+### 5 · Payload compression and hashing
+
+Before encryption, the manifest is gzip-compressed when it is at least 48 bytes and saves at
+least 24 bytes. Gzip is detected by its `1f 8b` magic after decryption, so no extra header
+flag is needed. Already-compressed files pass through untouched.
+
+Conceal reports SHA-256 hashes for the cover file, the stored payload, and the exported PNG,
+plus a pixel-level diff heatmap. These hashes are the same primitives used in the forensic
+evidence bundle.
+
+### 6 · Encryption envelope (optional, required for hardened mode)
 
 When a passphrase is supplied:
 
@@ -237,20 +268,45 @@ the method and enough samples may notice *something*.
 
 The inspection tab combines a definitive signature check with heuristic statistics:
 
-- **STGY header** — magic, version, flags, declared length, and CRC-32 validation, probed
-  sequentially and through a keyed map when a passphrase is supplied.
+- **STGY header** — magic, version, flags, salt, declared length, and CRC-32 validation,
+  probed sequentially and through a keyed map when a passphrase is supplied.
 - **LSB ones ratio** — how close the RGB LSB stream is to an even 0/1 split.
 - **Shannon entropy** — byte-value entropy per channel, plus binary entropy of the LSB stream.
 - **Chi-square pair test** — compares counts of `2k` and `2k+1` values per channel
   (127 degrees of freedom).
+- **RS analysis** — regular/singular groups estimate how much of each channel looks
+  LSB-replaced.
+- **Sample-pair analysis (SPA)** — solves the standard X/Y/W/Z quadratic as an independent
+  replacement estimate. Both target overwrite placement; LSB matching weakens them.
 - **Bit-plane viewer** — samples and renders the bit-0 plane for R, G, or B.
 - **Raw LSB preview** — the first 64 payload bytes as hex and ASCII, read through the active
   sequential or keyed map.
-- **JSON export** — file metadata plus the full analysis report.
+- **PNG chunk inspection** — IHDR fields, chunk CRC validity, and `tEXt` / `zTXt` / `iTXt` /
+  `eXIf` metadata for PNG carriers.
+- **Evidence export** — a store-only ZIP containing the original file, `analysis/report.json`,
+  `manifest.json`, `CUSTODY.txt`, and a `SHA256SUMS.txt` ledger. Case ID, examiner, location,
+  and custody notes are recorded; collection and export timestamps are UTC.
 
 A valid STGY header is strong evidence. A missing header proves nothing about third-party
 tools, which may use different formats, DCT coefficients, palette entries, or encrypted
 blobs. The report states this explicitly instead of declaring an image "clean".
+
+---
+
+## Offline and distribution
+
+Stegify is designed to work with no network at all.
+
+| Artifact | How | Notes |
+|---|---|---|
+| **Static site** | `npm run build` | `dist/` can be served by any static host or opened from a local server. |
+| **Installable PWA** | Production build | `public/manifest.webmanifest` plus `public/sw.js` cache the shell after the first visit. Install from the browser menu; the app then opens standalone and offline. |
+| **Single-file HTML** | `npm run build:single` | Writes `dist/stegify-single.html` with CSS and JS inlined. Runs directly from `file://`, useful on air-gapped machines. |
+| **CI** | `.github/workflows/ci.yml` | Runs tests, typecheck, production build, and the single-file bundle on every push to `main`. |
+
+Offline mode does not change the threat model: everything still runs locally, and no
+passphrase or payload leaves the tab. The service worker only caches same-origin shell
+assets; it does not cache or transmit user files.
 
 ---
 
@@ -299,31 +355,46 @@ to avoid casual inspection.
 stegify/
 ├─ src/
 │  ├─ components/
-│  │  ├─ ConcealPanel.tsx      # text/files, encryption, scatter, verification
-│  │  ├─ RevealPanel.tsx       # keyed probe, decryption, manifest recovery
-│  │  ├─ ForensicsPanel.tsx    # signature + statistics + resistance evidence
+│  │  ├─ ConcealPanel.tsx      # text/files, compression, hashes, diff heatmap
+│  │  ├─ RevealPanel.tsx       # keyed probe, decryption, decompression, recovery
+│  │  ├─ ForensicsPanel.tsx    # signature + RS/SPA + metadata + evidence ZIP
+│  │  ├─ DiffHeatmap.tsx       # before/after pixel change view
 │  │  ├─ BitPlaneView.tsx      # sampled bit-0 canvas renderer
 │  │  └─ ImageDrop.tsx         # drag/drop + preview + metadata
 │  ├─ hooks/
 │  │  └─ useLoadedImage.ts     # decode, flatten, cleanup object URLs
 │  ├─ lib/
-│  │  ├─ stego.ts              # STGY v2, Feistel scatter, LSB embed/extract
+│  │  ├─ stego.ts              # STGY v3 (+ v2 read), Feistel scatter, LSB embed/extract
 │  │  ├─ payload.ts            # text/file manifest encode/decode
 │  │  ├─ crypto.ts             # PBKDF2, AES-256-GCM, scatter-key derivation
-│  │  ├─ forensics.ts          # channel stats, chi-square, keyed probe verdicts
+│  │  ├─ compress.ts           # gzip via CompressionStream
+│  │  ├─ forensics.ts          # channel stats, chi-square, RS, SPA, keyed probe
+│  │  ├─ carrier.ts            # cover texture / embedding suitability score
+│  │  ├─ png.ts                # PNG chunk + metadata inspection
+│  │  ├─ zip.ts                # store-only ZIP writer
+│  │  ├─ evidence.ts           # custody record + hashed evidence bundle
+│  │  ├─ sha256.ts, hash.ts    # sync SHA-256 + Web Crypto helpers
 │  │  ├─ image.ts              # canvas decode/encode, downloads
 │  │  ├─ bytes.ts              # formatting, CRC table, hex helpers
 │  │  └─ *.test.ts             # Vitest suites
 │  ├─ App.tsx                  # soft glass shell, hero, tabs, credits
 │  ├─ styles.css               # hand-written soft glass design system
-│  └─ main.tsx
+│  └─ main.tsx                 # root render + service-worker registration
 ├─ scripts/
 │  ├─ make-fixture.mjs         # generates the demo cover image (pure Node PNG)
+│  ├─ make-icons.mjs           # renders PWA icons from icon.svg
+│  ├─ bundle-single.mjs        # inlines the production build into one HTML file
 │  ├─ screenshot.mjs           # Playwright capture pipeline
 │  └─ verify.mjs               # browser round-trip smoke test
 ├─ docs/
+│  ├─ FORMAT.md                # STGY v3 specification + test vector
 │  ├─ banner.svg               # README banner
 │  └─ screenshots/
+├─ public/
+│  ├─ manifest.webmanifest     # PWA manifest
+│  ├─ sw.js                    # offline shell cache
+│  ├─ icon.svg, icon-192.png, icon-512.png
+├─ .github/workflows/ci.yml    # test + build + single-file verification
 ├─ index.html
 └─ vite.config.ts
 ```
@@ -333,28 +404,36 @@ stegify/
 ## Testing
 
 ```text
-Test Files  4 passed (4)
-Tests      30 passed (30)
+Test Files  9 passed (9)
+Tests      47 passed (47)
 ```
 
 Coverage includes:
 
 - manifest round-trips for text and multi-file payloads, including binary data
 - true per-channel LSB writes and capacity boundaries
-- keyed Feistel scatter round-trips and mismatched-key failure
+- keyed Feistel scatter round-trips, per-image salt variation, mismatched-key failure
+- legacy v2 sequential extraction and the documented v3 test vector
 - LSB matching behaviour and sequential-vs-keyed extraction
+- gzip round-trips and compression thresholds
+- SHA-256 vectors and sensitivity
 - UTF-8 round-trips, including emoji and non-Latin text
 - oversized-payload rejection, encrypted-flag headers, CRC corruption detection
 - malformed and oversized declared lengths, raw LSB reads, header parsing
 - AES-GCM encrypt/decrypt, wrong passphrase, fresh salt/IV, truncated envelopes
-- signature detection, clean-image reports, keyed probes, bit planes, chi-square values
+- signature detection, clean-image reports, keyed probes, bit planes, chi-square
+- RS/SPA response to sequential embedding
+- PNG chunk parsing, metadata extraction, and CRC validation
+- store-only ZIP structure plus evidence manifest, custody fields, and hash ledger
 
 ```bash
 npm test
 ```
 
 `scripts/verify.mjs` also drives the real production build through a keyed text round-trip,
-a wrong-passphrase guard, and a multi-file payload round-trip in a headless browser.
+a wrong-passphrase guard, a multi-file payload round-trip, a gzip conceal/reveal cycle,
+forensic RS/SPA plus evidence ZIP export, an offline service-worker reload, and the
+single-file bundle loaded directly from `file://` in a headless browser.
 
 ---
 
@@ -413,8 +492,9 @@ Chromium fallback.
 - [Vitest](https://vitest.dev) for unit tests
 - [Playwright](https://playwright.dev) for UI screenshots
 - Hand-written CSS and inline SVG — no component or icon libraries
-- STGY v2 container, payload manifest, Feistel scatter, LSB matching, CRC-32,
-  chi-square analysis, and the encryption envelope implemented directly in this repository
+- STGY v3 container, payload manifest, per-image salted Feistel scatter, LSB matching,
+  CRC-32, gzip, RS/SPA analysis, SHA-256 evidence ledger, and the encryption envelope
+  implemented directly in this repository
 
 If this project is useful or interesting, a ⭐ on the repository is appreciated.
 

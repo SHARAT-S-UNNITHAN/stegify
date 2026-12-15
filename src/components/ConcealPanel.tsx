@@ -1,19 +1,24 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useLoadedImage } from "../hooks/useLoadedImage";
-import { formatBytes, safeFilename } from "../lib/bytes";
+import { formatBytes, safeFilename, toHex } from "../lib/bytes";
+import { scoreCarrier } from "../lib/carrier";
+import { maybeCompress } from "../lib/compress";
 import { deriveScatterKey, encryptBytes } from "../lib/crypto";
+import { hashBlob, sha256HexAsync, shortHash } from "../lib/hash";
 import { pixelsToPngBlob } from "../lib/image";
 import {
   ENCRYPTION_OVERHEAD,
   embedPayload,
   extractPayload,
   maxPayloadBytes,
+  type PixelBuffer,
 } from "../lib/stego";
 import {
   encodeManifest,
   makeFileManifest,
   makeTextManifest,
 } from "../lib/payload";
+import { DiffHeatmap } from "./DiffHeatmap";
 import { ImageDrop } from "./ImageDrop";
 
 const WORDS = [
@@ -35,10 +40,19 @@ interface ConcealResult {
   filename: string;
   outputSize: number;
   payloadBytes: number;
+  compressed: boolean;
+  originalBytes: number;
+  packedBytes: number;
   changedBits: number;
   encrypted: boolean;
   hardened: boolean;
   entryCount: number;
+  outputHash: string;
+  payloadHash: string;
+  coverHash: string;
+  saltHex: string;
+  original: PixelBuffer;
+  modified: PixelBuffer;
 }
 
 const encoder = new TextEncoder();
@@ -61,6 +75,10 @@ export function ConcealPanel() {
   const [stealth, setStealth] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ConcealResult | null>(null);
+  const [packedEstimate, setPackedEstimate] = useState<{
+    bytes: number;
+    compressed: boolean;
+  } | null>(null);
   const resultRef = useRef<ConcealResult | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -96,12 +114,51 @@ export function ConcealPanel() {
   }, [payloadMode, message, files]);
 
   const payloadBytes =
-    (manifestBytes?.length ?? 0) + (encrypted ? ENCRYPTION_OVERHEAD : 0);
+    (packedEstimate?.bytes ?? manifestBytes?.length ?? 0) +
+    (encrypted ? ENCRYPTION_OVERHEAD : 0);
   const capacity = image ? maxPayloadBytes(image.width, image.height) : 0;
   const usage = capacity > 0 ? Math.min(100, (payloadBytes / capacity) * 100) : 0;
   const tooLarge = payloadBytes > capacity;
   const needsPassphrase = encrypted && passphrase.length < 8;
   const stealthBlocked = stealth && !encrypted;
+  const carrierScore = useMemo(
+    () => (image ? scoreCarrier(image.pixels) : null),
+    [image],
+  );
+  const rateLabel =
+    usage < 8 ? "low embedding rate" : usage < 20 ? "moderate embedding rate" : "high embedding rate";
+  const rateTone = usage < 8 ? "is-low" : usage < 20 ? "is-moderate" : "is-high";
+
+  useEffect(() => {
+    if (!manifestBytes) {
+      setPackedEstimate(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      maybeCompress(manifestBytes)
+        .then((packed) => {
+          if (!cancelled) {
+            setPackedEstimate({
+              bytes: packed.bytes.length,
+              compressed: packed.compressed,
+            });
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setPackedEstimate({
+              bytes: manifestBytes.length,
+              compressed: false,
+            });
+          }
+        });
+    }, 180);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [manifestBytes]);
   const hasContent =
     payloadMode === "text" ? message.trim().length > 0 : files.length > 0;
   const canSubmit =
@@ -180,12 +237,19 @@ export function ConcealPanel() {
     setBusy(true);
     setError(null);
     try {
+      const packed = await maybeCompress(manifestBytes);
       const scatterKey = hardened
         ? await deriveScatterKey(passphrase)
         : undefined;
       const payload = encrypted
-        ? await encryptBytes(manifestBytes, passphrase)
-        : manifestBytes;
+        ? await encryptBytes(packed.bytes, passphrase)
+        : packed.bytes;
+      const limit = maxPayloadBytes(image.width, image.height);
+      if (payload.length > limit) {
+        throw new Error(
+          `The packed payload is ${formatBytes(payload.length)}, but this image holds ${formatBytes(limit)}.`,
+        );
+      }
       const embedded = embedPayload(image.pixels, payload, {
         encrypted,
         scatterKey,
@@ -201,21 +265,37 @@ export function ConcealPanel() {
         throw new Error("Internal verification failed. No file was produced.");
       }
       const blob = await pixelsToPngBlob(pixels);
+      const [outputHash, payloadHash, coverHash] = await Promise.all([
+        hashBlob(blob),
+        sha256HexAsync(payload),
+        sha256HexAsync(new Uint8Array(await image.file.arrayBuffer())),
+      ]);
       const url = URL.createObjectURL(blob);
       const filename = safeFilename(
         image.name,
         hardened ? "-keyed.png" : encrypted ? "-sealed.png" : "-stego.png",
       );
       resetResult();
-      const next = {
+      const next: ConcealResult = {
         url,
         filename,
         outputSize: blob.size,
         payloadBytes: payload.length,
+        compressed: packed.compressed,
+        originalBytes: packed.originalBytes,
+        packedBytes: packed.bytes.length,
         changedBits: embedded.changedBits,
         encrypted,
         hardened,
         entryCount: payloadMode === "text" ? 1 : files.length,
+        outputHash,
+        payloadHash,
+        coverHash,
+        saltHex: embedded.header.salt
+          ? toHex(embedded.header.salt).replaceAll(" ", "")
+          : "",
+        original: image.pixels,
+        modified: pixels,
       };
       resultRef.current = next;
       setResult(next);
@@ -491,8 +571,25 @@ export function ConcealPanel() {
                 {tooLarge
                   ? "Over capacity. Use a larger image or a smaller payload."
                   : `${formatBytes(Math.max(0, capacity - payloadBytes))} free · 3 bits per pixel · ${payloadMode === "text" ? "1 text entry" : `${files.length} file${files.length === 1 ? "" : "s"}`}`}
+                {packedEstimate?.compressed ? " · gzip active" : ""}
                 {encrypted ? " · includes 44 B encryption envelope" : ""}
               </p>
+              <div className={`rate-guard ${rateTone}`}>
+                <strong>{rateLabel}</strong>
+                <span>
+                  {usage < 8
+                    ? "Comfortable margin. Keep the carrier large relative to the payload."
+                    : usage < 20
+                      ? "Still workable, but statistical detectors have more signal to model."
+                      : "Dense payload. Prefer a larger cover or compress the files before embedding."}
+                </span>
+              </div>
+              {carrierScore ? (
+                <p className={`carrier-note is-${carrierScore.label}`}>
+                  <strong>Carrier texture {carrierScore.score}/100</strong>{" "}
+                  {carrierScore.note}
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -504,7 +601,9 @@ export function ConcealPanel() {
           {result ? (
             <div className="result-card success reveal-in" data-testid="conceal-result">
               <div className="result-head">
-                <span className="result-stamp">{result.hardened ? "keyed" : "sealed"}</span>
+                <span className="result-stamp">
+                  {result.hardened ? "keyed" : result.encrypted ? "sealed" : "plain"}
+                </span>
                 <div>
                   <p className="eyebrow">Output ready</p>
                   <h3>{formatBytes(result.outputSize)} PNG created</h3>
@@ -524,6 +623,37 @@ export function ConcealPanel() {
                   <dd className="ok">CRC pass</dd>
                 </div>
               </dl>
+
+              <DiffHeatmap original={result.original} modified={result.modified} />
+
+              <dl className="hash-ledger">
+                <div>
+                  <dt>Carrier SHA-256</dt>
+                  <dd title={result.coverHash}>{shortHash(result.coverHash, 24)}</dd>
+                </div>
+                <div>
+                  <dt>Payload SHA-256</dt>
+                  <dd title={result.payloadHash}>{shortHash(result.payloadHash, 24)}</dd>
+                </div>
+                <div>
+                  <dt>Output SHA-256</dt>
+                  <dd title={result.outputHash}>{shortHash(result.outputHash, 24)}</dd>
+                </div>
+                <div>
+                  <dt>Scatter salt</dt>
+                  <dd title={result.saltHex}>
+                    {result.saltHex ? shortHash(result.saltHex, 24) : "not used"}
+                  </dd>
+                </div>
+              </dl>
+
+              <p className="compression-note">
+                {result.compressed
+                  ? `gzip compressed the manifest ${formatBytes(result.originalBytes)} → ${formatBytes(result.packedBytes)} before sealing.`
+                  : "Manifest stored without compression (no meaningful saving, or unsupported)."}
+                {" "}
+                {result.changedBits.toLocaleString()} channel bits changed.
+              </p>
               <a
                 className="btn primary wide"
                 href={result.url}
