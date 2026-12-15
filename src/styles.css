@@ -171,37 +171,21 @@ a {
 }
 
 .brand-mark {
-  display: grid;
+  display: block;
   width: 38px;
   height: 38px;
   flex: 0 0 auto;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px;
-  padding: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.5);
+  overflow: hidden;
+  border-radius: 11px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 6px 18px rgba(74, 82, 140, 0.14);
-  backdrop-filter: blur(12px);
+    0 8px 20px rgba(27, 35, 80, 0.2),
+    0 1px 3px rgba(27, 35, 80, 0.14);
 }
 
-.brand-mark i {
-  border-radius: 3px;
-  background: linear-gradient(135deg, var(--violet), var(--aqua));
-}
-
-.brand-mark i:nth-child(2) {
-  background: linear-gradient(135deg, var(--aqua), var(--mint));
-}
-
-.brand-mark i:nth-child(3) {
-  background: linear-gradient(135deg, var(--peach), var(--violet));
-}
-
-.brand-mark i:nth-child(4) {
-  background: linear-gradient(135deg, var(--mint), var(--aqua));
+.brand-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .brand-text {

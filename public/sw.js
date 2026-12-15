@@ -1,5 +1,5 @@
 /* Stegify offline shell. Runtime-caches same-origin assets after the first visit. */
-const CACHE = "stegify-shell-v3";
+const CACHE = "stegify-shell-v4";
 const PRECACHE = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 async function precacheShell() {

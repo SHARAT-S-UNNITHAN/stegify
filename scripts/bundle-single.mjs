@@ -34,7 +34,7 @@ for (const match of scripts) {
 try {
   const icon = await readFile(path.join(dist, "icon.svg"));
   const data = `data:image/svg+xml;base64,${icon.toString("base64")}`;
-  output = output.replace(/href="\/icon\.svg"/, () => `href="${data}"`);
+  output = output.replace(/href="\/icon\.svg(?:\?[^"]*)?"/, () => `href="${data}"`);
 } catch {
   // Icon is optional.
 }

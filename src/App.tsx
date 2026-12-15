@@ -31,10 +31,29 @@ function App() {
         <div className="topbar-inner">
           <a className="brand" href="#top" aria-label="Stegify home">
             <span className="brand-mark" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-              <i />
+              <svg viewBox="0 0 64 64" role="presentation">
+                <defs>
+                  <linearGradient id="brand-tile" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stopColor="#1b2350" />
+                    <stop offset="0.56" stopColor="#3a2f86" />
+                    <stop offset="1" stopColor="#0f7595" />
+                  </linearGradient>
+                </defs>
+                <rect width="64" height="64" rx="16" fill="url(#brand-tile)" />
+                <g fill="#ffffff">
+                  <rect x="22.1" y="15.5" width="6.2" height="6.2" rx="1.5" />
+                  <rect x="28.7" y="15.5" width="6.2" height="6.2" rx="1.5" />
+                  <rect x="35.3" y="15.5" width="6.2" height="6.2" rx="1.5" />
+                  <rect x="15.5" y="22.1" width="6.2" height="6.2" rx="1.5" />
+                  <rect x="22.1" y="28.7" width="6.2" height="6.2" rx="1.5" />
+                  <rect x="28.7" y="28.7" width="6.2" height="6.2" rx="1.5" />
+                  <rect x="35.3" y="28.7" width="6.2" height="6.2" rx="1.5" />
+                  <rect x="42.1" y="35.3" width="6.2" height="6.2" rx="1.5" />
+                  <rect x="22.1" y="42.1" width="6.2" height="6.2" rx="1.5" />
+                  <rect x="28.7" y="42.1" width="6.2" height="6.2" rx="1.5" />
+                  <rect x="35.3" y="42.1" width="6.2" height="6.2" rx="1.5" />
+                </g>
+              </svg>
             </span>
             <span className="brand-text">
               <strong>STEGIFY</strong>
