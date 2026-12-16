@@ -440,6 +440,26 @@ Authenticity comes from AES-GCM when a passphrase is used.
 passphrase, the payload is recoverable. Use encryption for confidentiality; use stego only
 to avoid casual inspection.
 
+### Why online stego crackers cannot open STGY output
+
+- **No generic recognizer.** STGY is not the 4-byte-length LSB layout that StegoToolkit-style
+  extractors, `zsteg`, and most online stego decoders look for. Run against a Stegify PNG,
+  they find no valid payload.
+- **No public cracker target for STGY.** Online cracking services attack password hashes or
+  a known container format. A Stegify image exposes neither: the message is inside AES-GCM
+  ciphertext, and the passphrase is never written to the file or sent anywhere.
+- **Encrypted before embedding.** In hardened mode a passphrase is mandatory, and the
+  payload is AES-256-GCM with PBKDF2-SHA256 (200,000 iterations) and a fresh salt/IV.
+  Without the passphrase, extraction yields ciphertext, not text.
+- **Header hidden too.** Keyed scatter + LSB matching place the header, length, CRC and salt
+  behind the passphrase-derived channel order, so a scanner does not see an STGY signature.
+
+**What this does not mean:** no system should be called mathematically "uncrackable".
+Someone who knows the format and holds the PNG can try to guess a weak passphrase offline,
+and steganalysis may still flag that an image carries LSB changes. A long random passphrase
+and hardened mode are what make recovery impractical — not the secrecy of the project,
+whose source is public.
+
 ---
 
 ## Limits and honest caveats

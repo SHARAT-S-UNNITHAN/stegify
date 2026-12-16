@@ -318,6 +318,11 @@ function App() {
                 <strong>Forensics is heuristic.</strong> A clean report cannot prove an image
                 is free of third-party steganography.
               </p>
+              <p>
+                <strong>No online cracker target.</strong> Generic LSB extractors and online
+                stego decoders do not recognise STGY. With a passphrase the payload is
+                AES-256-GCM ciphertext; a weak passphrase can still be guessed offline.
+              </p>
             </div>
           </section>
         </div>

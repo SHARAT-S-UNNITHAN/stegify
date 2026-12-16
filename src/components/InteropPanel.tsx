@@ -636,6 +636,8 @@ export function InteropPanel() {
                 <li>Stegify's Reveal only reads its own signed STGY container.</li>
                 <li>Other tools store no signature, so the layout must be guessed.</li>
                 <li>Adaptive, scatter, Reed-Solomon and AES settings must match the encoder.</li>
+                <li>Stegify's own Conceal output uses the signed STGY container, so these
+                  foreign tools — and generic online LSB decoders — cannot read it.</li>
               </ul>
             </div>
           </aside>
@@ -794,6 +796,8 @@ export function InteropPanel() {
                 <li>Adaptive uses 2 bits at strong edges and 1 bit elsewhere.</li>
                 <li>Password, seed, channel and bit depth must match at the reader.</li>
                 <li>Only lossless PNG copies keep the payload intact.</li>
+                <li>Interop export is for compatibility. For a private message, use
+                  Conceal with a strong passphrase instead — other tools cannot read STGY.</li>
               </ul>
             </div>
           </aside>

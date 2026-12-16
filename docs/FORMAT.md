@@ -139,3 +139,17 @@ This vector is asserted in `src/lib/stego.test.ts`.
 - Reader: v2 and v3, encrypted or plain, scattered or sequential.
 - Writer: v3 only.
 - CRC-32 is checked before any manifest/decryption step.
+
+### Foreign and online tools
+
+Generic stego extractors and online decoders target other layouts (for example a
+4-byte length followed by raw LSB data). They do not look for the `STGY` magic
+and the v3 salted header, so they generally report no payload on a Stegify PNG.
+Hardened output additionally hides the header behind the passphrase-derived
+scatter map.
+
+This is compatibility, not proof of impossibility: there is no online service
+that recognises STGY today, but the format is documented and open source. If a
+passphrase is used, the payload is AES-256-GCM ciphertext; without the
+passphrase an offline guess is the only route, and its difficulty depends on
+passphrase strength.
