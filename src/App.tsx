@@ -2,13 +2,15 @@ import { useState } from "react";
 import { ConcealPanel } from "./components/ConcealPanel";
 import { RevealPanel } from "./components/RevealPanel";
 import { ForensicsPanel } from "./components/ForensicsPanel";
+import { InteropPanel } from "./components/InteropPanel";
 
-type TabId = "conceal" | "reveal" | "inspect";
+type TabId = "conceal" | "reveal" | "inspect" | "interop";
 
 const TABS: Array<{ id: TabId; index: string; label: string; sub: string }> = [
   { id: "conceal", index: "01", label: "Conceal", sub: "embed text or files" },
   { id: "reveal", index: "02", label: "Reveal", sub: "unlock and recover" },
   { id: "inspect", index: "03", label: "Forensics", sub: "probe + analyze" },
+  { id: "interop", index: "04", label: "Interop", sub: "other tool formats" },
 ];
 
 const MATRIX = Array.from({ length: 120 }, (_, index) => {
@@ -223,6 +225,7 @@ function App() {
               {tab === "conceal" ? <ConcealPanel /> : null}
               {tab === "reveal" ? <RevealPanel /> : null}
               {tab === "inspect" ? <ForensicsPanel /> : null}
+              {tab === "interop" ? <InteropPanel /> : null}
             </div>
           </section>
 

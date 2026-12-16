@@ -155,6 +155,36 @@ assert.ok(zipText.includes("manifest.json"));
 assert.ok(zipText.includes("SHA256SUMS.txt"));
 assert.ok(zipText.includes("CUSTODY.txt"));
 
+// Interop tab: write a StegoToolkit-compatible PNG, then read it back through
+// the foreign-format scanner.
+const interopMessage = "Interop round-trip: Stegify wrote this for another tool.";
+const interopPng = resolve(here, "fixtures/verify-interop.png");
+await page.getByRole("tab", { name: /Interop/ }).click();
+await page.getByRole("button", { name: /Export/ }).click();
+await page.locator("#interop-cover").setInputFiles(fixturePath);
+await page.locator("#interop-message").fill(interopMessage);
+await page.getByRole("button", { name: "Build compatible PNG" }).click();
+const interopLink = page.locator('#panel-interop a[download="verify-interop.png"], #panel-interop a.btn.primary[download]');
+await interopLink.waitFor();
+const [interopDownload] = await Promise.all([
+  page.waitForEvent("download"),
+  interopLink.click(),
+]);
+await interopDownload.saveAs(interopPng);
+
+await page.getByRole("button", { name: /Import/ }).click();
+await page.locator("#interop-stego").setInputFiles(interopPng);
+await page.getByRole("button", { name: /Scan for a foreign payload/ }).click();
+await page.locator('[data-testid="interop-result"]').waitFor();
+assert.equal(
+  await page.locator('[data-testid="interop-result"] pre').innerText(),
+  interopMessage,
+);
+assert.match(
+  await page.locator("#panel-interop .detect-card").innerText(),
+  /StegoToolkit|Generic LSB/i,
+);
+
 // Service worker registration for the installable offline build.
 const registered = await page.evaluate(async () => {
   if (!("serviceWorker" in navigator)) return false;

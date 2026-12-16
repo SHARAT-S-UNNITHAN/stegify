@@ -18,7 +18,7 @@ A local-only steganography workbench built as a soft glass laboratory.
 ![stack](https://img.shields.io/badge/stack-Vite%20%2B%20React%2019-46c8e8?style=flat-square&labelColor=edfbff)
 ![license](https://img.shields.io/badge/license-MIT-7be0c3?style=flat-square&labelColor=ecfdf7)
 
-[**Quick start**](#quick-start) · [**Features**](#features) · [**How it works**](#how-it-works) · [**Detection resistance**](#detection-resistance) · [**Forensics**](#forensic-methodology) · [**Credits**](#credits)
+[**Quick start**](#quick-start) · [**Features**](#features) · [**How it works**](#how-it-works) · [**Detection resistance**](#detection-resistance) · [**Forensics**](#forensic-methodology) · [**Interoperability**](#interoperability) · [**Credits**](#credits)
 
 </div>
 
@@ -38,6 +38,7 @@ A local-only steganography workbench built as a soft glass laboratory.
 - [Detection resistance](#detection-resistance)
 - [Forensic methodology](#forensic-methodology)
 - [Offline and distribution](#offline-and-distribution)
+- [Interoperability](#interoperability)
 - [Security model](#security-model)
 - [Limits and honest caveats](#limits-and-honest-caveats)
 - [Project structure](#project-structure)
@@ -80,6 +81,7 @@ telemetry. Images are decoded, modified, and re-encoded entirely in the browser.
 | **01 · Conceal** | Load a cover image, write text or add any number of files, optionally seal the manifest with AES-256-GCM, and optionally enable keyed scatter + LSB matching. The manifest is gzip-compressed when that saves space. The result is verified, CRC-checked, hashed, compared against the cover in a diff heatmap, and exported as a lossless PNG. |
 | **02 · Reveal** | Probe sequential and keyed signatures, validate the CRC-32, decrypt with the passphrase, decompress the manifest, and recover text or every embedded file — each offered as a download. |
 | **03 · Forensics** | Report the STGY signature, per-channel LSB balance, Shannon entropy, chi-square pair equalisation, **RS and sample-pair estimates**, a bit-plane viewer, a raw LSB hex dump, PNG chunk metadata, and an exportable **ZIP evidence bundle** with SHA-256 hashes and chain-of-custody fields. A dedicated card explains exactly which generic detector signals are removed. |
+| **04 · Interop** | Read images produced by **StegoToolkit** and other length-prefixed LSB tools, or build a compatible PNG they can extract. Supports sequential, seeded scatter and adaptive edge placement; RGB/R/G/B channels; 1–3 bit depths; Reed-Solomon RS-10/20/30; and the foreign AES-256-GCM envelope. |
 
 Most web stego demos hide plaintext and stop. Stegify treats the payload as evidence:
 a versioned container, authenticated encryption, CRC validation, explicit carrier
@@ -132,12 +134,27 @@ warnings, and a separate analysis mode.
 - **Single-file HTML build** that runs from `file://` on air-gapped machines.
 - Responsive **soft glass** interface with keyboard-accessible tabs and labels.
 
+### Interoperability
+- **04 · Interop tab** for images that do not use Stegify's signed STGY container.
+- **Import**: auto-detect across 28 StegoToolkit configurations, the older adaptive
+  edge map, and generic big/little-endian 16/32-bit length prefixes; manual
+  StegoToolkit settings; or generic LSB probing.
+- **Export**: write a StegoToolkit-compatible PNG (sequential, scatter or adaptive)
+  with optional AES-256-GCM and Reed-Solomon.
+- **Reed-Solomon**: detects and repairs RSC2 containers automatically; supports
+  RS-10, RS-20 and RS-30 on export.
+- **Foreign AES envelope**: PBKDF2-SHA256 at 100,000 iterations, matching the
+  StegoToolkit layout (separate from Stegify's own 200,000-iteration envelope).
+- Documented in **[docs/INTEROP.md](docs/INTEROP.md)**, including what is and is
+  not supported.
+
 ### Engineering
 - TypeScript throughout, hand-written CSS, and no UI or crypto dependencies beyond the browser.
-- **47 Vitest tests across 9 suites**, covering containers, crypto, compression, forensics,
-  PNG parsing, ZIP output, and evidence bundles.
+- **60 Vitest tests across 10 suites**, covering containers, crypto, compression, forensics,
+  interop formats, PNG parsing, ZIP output, and evidence bundles.
 - **Three-job CI** (unit, build/distribution, browser round-trip) and a tagged release pipeline.
-- Published **[STGY v3 format specification](docs/FORMAT.md)** with a worked test vector.
+- Published **[STGY v3 format specification](docs/FORMAT.md)** with a worked test vector,
+  plus **[foreign-format notes](docs/INTEROP.md)**.
 
 ---
 
@@ -378,6 +395,30 @@ git push origin v1.1.0
 
 ---
 
+## Interoperability
+
+Stegify's own container is signed and versioned, but other tools rarely are. The
+**04 · Interop** tab speaks the common length-prefixed LSB family so images can
+move between tools.
+
+| Direction | What it handles |
+|---|---|
+| **Import** | StegoToolkit layouts (sequential, seeded scatter, adaptive edge), RGB/R/G/B channels, 1–3 bits per value, 4-byte big-endian length prefix, optional RSC2 Reed-Solomon, optional AES-256-GCM (PBKDF2-SHA256, 100,000 iterations). Auto-detect tries 28 layouts plus older adaptive and generic LE/BE 16/32-bit length variants. |
+| **Export** | Builds a StegoToolkit-compatible PNG using sequential, scatter or adaptive placement, any channel, 1–3 bit depth, optional AES envelope, and optional RS-10/20/30. |
+
+The format was reconstructed from the published StegoToolkit page and its client
+bundle and verified bidirectionally against the real worker during development;
+see [docs/INTEROP.md](docs/INTEROP.md) for the exact layout and limits.
+
+**What it does not do:** it is not a universal stego decoder. OpenStego,
+steghide, OutGuess, JPEG-DCT methods and tools with different headers or bit
+orders are out of scope. Because foreign formats have no signature, the reader
+must know or guess the method, channels, bit depth, seed and passphrase, and a
+clean image can occasionally yield a false positive — the panel scores matches
+and labels binary/noise results.
+
+---
+
 ## Security model
 
 | Property | Implementation |
@@ -426,6 +467,7 @@ stegify/
 │  │  ├─ ConcealPanel.tsx      # text/files, compression, hashes, diff heatmap
 │  │  ├─ RevealPanel.tsx       # keyed probe, decryption, decompression, recovery
 │  │  ├─ ForensicsPanel.tsx    # signature + RS/SPA + metadata + evidence ZIP
+│  │  ├─ InteropPanel.tsx      # foreign-format import/export workbench
 │  │  ├─ DiffHeatmap.tsx       # before/after pixel change view
 │  │  ├─ BitPlaneView.tsx      # sampled bit-0 canvas renderer
 │  │  └─ ImageDrop.tsx         # drag/drop + preview + metadata
@@ -437,6 +479,7 @@ stegify/
 │  │  ├─ crypto.ts             # PBKDF2, AES-256-GCM, scatter-key derivation
 │  │  ├─ compress.ts           # gzip via CompressionStream
 │  │  ├─ forensics.ts          # channel stats, chi-square, RS, SPA, keyed probe
+│  │  ├─ interop.ts            # foreign LSB formats, Reed-Solomon, AES envelope
 │  │  ├─ carrier.ts            # cover texture / embedding suitability score
 │  │  ├─ png.ts                # PNG chunk + metadata inspection
 │  │  ├─ zip.ts                # store-only ZIP writer
@@ -458,6 +501,7 @@ stegify/
 │  └─ verify.mjs               # browser round-trip smoke test
 ├─ docs/
 │  ├─ FORMAT.md                # STGY v3 specification + test vector
+│  ├─ INTEROP.md               # foreign LSB format notes and limits
 │  ├─ banner.svg               # README banner
 │  ├─ monogram.svg             # author monogram
 │  └─ screenshots/
@@ -478,8 +522,8 @@ stegify/
 ## Testing
 
 ```text
-Test Files  9 passed (9)
-Tests      47 passed (47)
+Test Files  10 passed (10)
+Tests      60 passed (60)
 ```
 
 Coverage includes:
@@ -499,6 +543,8 @@ Coverage includes:
 - RS/SPA response to sequential embedding
 - PNG chunk parsing, metadata extraction, and CRC validation
 - store-only ZIP structure plus evidence manifest, custody fields, and hash ledger
+- foreign-format round-trips: sequential/scatter/adaptive placement, channels and bit depths,
+  the StegoToolkit AES envelope, Reed-Solomon repair, and auto-detect ranking
 
 ```bash
 npm test
